@@ -8,6 +8,12 @@ const DOC_ID = (typeof Keychain !== "undefined" && Keychain.contains("DOC_ID")) 
 const DOC_URL = DOC_ID ? `https://docs.google.com/document/d/${DOC_ID}/edit` : "";
 const GEMINI_KEY = (typeof Keychain !== "undefined" && Keychain.contains("GEMINI_KEY")) ? Keychain.get("GEMINI_KEY") : "";
 
+// Live Web Dashboard URL (GitHub Pages travel tracker)
+const WEB_DASHBOARD_URL = "https://plantdragoon.github.io/Japan-Travel-Apps/";
+
+// Live Dynamic Feed URL (Google Apps Script read-only micro-API)
+const DYNAMIC_FEED_URL = "https://script.google.com/macros/s/AKfycbw6r0Teb_b1r_zarywIeLrYJhgF_NO6vW0muCKti64YB7Ir6hs6SXgZe81vnY8t14uyMA/exec";
+
 // Browser Preference: Routes web links directly into Brave iOS app
 const PREFER_BRAVE = true;
 
@@ -135,7 +141,7 @@ async function makeWidget() {
   let w = new ListWidget();
   let now = new Date();
   w.refreshAfterDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1, 0, 5);
-  w.url = toBrowserUrl(DOC_URL);
+  w.url = toBrowserUrl(DOC_URL || WEB_DASHBOARD_URL);
 
   // Premium Deep Slate Gradient
   let bg = new LinearGradient();
@@ -1015,11 +1021,27 @@ function getMilestone(now) {
 }
 
 async function fetchYenData() {
+  let fm = null;
+  let cacheFile = "";
+  try {
+    fm = FileManager.local();
+    cacheFile = fm.joinPath(fm.documentsDirectory(), "YenRateCache.json");
+    if (fm.fileExists(cacheFile)) {
+      let cached = JSON.parse(fm.readString(cacheFile));
+      if (cached && cached.rate && (Date.now() - (cached.timestamp || 0) < 3 * 60 * 60 * 1000)) {
+        return { rate: cached.rate, label: "¥1k ≈ $" + (1000 / cached.rate).toFixed(2) };
+      }
+    }
+  } catch(e) {}
+
   try {
     let req = new Request("https://open.er-api.com/v6/latest/USD");
     req.timeoutInterval = 4;
     let res = await req.loadJSON();
     let rate = res && res.rates && res.rates.JPY ? res.rates.JPY : 155.0;
+    if (fm && cacheFile) {
+      fm.writeString(cacheFile, JSON.stringify({ timestamp: Date.now(), rate: rate }));
+    }
     return { rate, label: "¥1k ≈ $" + (1000 / rate).toFixed(2) };
   } catch(e) {
     return { rate: 157.5, label: "¥1k ≈ $6.35" };
@@ -1042,13 +1064,42 @@ function formatHour(h) {
 // -------------------------------------------------------------
 async function loadItinerary() {
   let txt = "";
-  try {
-    let r = new Request(`https://docs.google.com/document/d/${DOC_ID}/export?format=txt`);
-    r.timeoutInterval = 8;
-    txt = await r.loadString();
-  } catch(e) {}
+  // 1. Primary: Live Dynamic Google Apps Script Feed
+  if (typeof DYNAMIC_FEED_URL !== "undefined" && DYNAMIC_FEED_URL) {
+    try {
+      let r = new Request(DYNAMIC_FEED_URL);
+      r.timeoutInterval = 6;
+      let feed = await r.loadJSON();
+      if (feed && feed.status === "success" && feed.fullText) {
+        txt = feed.fullText;
+      }
+    } catch(e) {}
+  }
+  // 2. Fallback: Direct Doc Export if DOC_ID configured
+  if (!txt && DOC_ID) {
+    try {
+      let r = new Request(`https://docs.google.com/document/d/${DOC_ID}/export?format=txt`);
+      r.timeoutInterval = 6;
+      txt = await r.loadString();
+    } catch(e) {}
+  }
 
   let now = new Date();
+
+  // Gemini Caching Engine (1-Hour TTL / Text Hash Match)
+  let fm = null;
+  let geminiCachePath = "";
+  try {
+    fm = FileManager.local();
+    geminiCachePath = fm.joinPath(fm.documentsDirectory(), "JapanConciergeGeminiCache.json");
+    if (fm.fileExists(geminiCachePath)) {
+      let cached = JSON.parse(fm.readString(geminiCachePath));
+      let hash = String(txt.length) + "_" + txt.substring(0, 40);
+      if (cached && cached.data && cached.hash === hash && (Date.now() - (cached.timestamp || 0) < 60 * 60 * 1000)) {
+        return cached.data;
+      }
+    }
+  } catch(e) {}
 
   if (GEMINI_KEY && GEMINI_KEY.length > 5 && txt.length > 50) {
     try {
@@ -1130,6 +1181,12 @@ Traveler Profile & Rules from Master Hub:
         if (!parsed.activeMilestone) {
           parsed.activeMilestone = parseMilestonesFromDoc(txt, now);
         }
+        try {
+          if (fm && geminiCachePath) {
+            let hash = String(txt.length) + "_" + txt.substring(0, 40);
+            fm.writeString(geminiCachePath, JSON.stringify({ timestamp: Date.now(), hash: hash, data: parsed }));
+          }
+        } catch(e) {}
         return parsed;
       }
     } catch(e) {}
@@ -1146,7 +1203,7 @@ Traveler Profile & Rules from Master Hub:
       city: "Tokyo",
       day: `Countdown: ${days} Days Until LIT ✈ TYO`,
       weather: "63°F • Clear",
-      activity: "Next action: Reserve Citadines Shinjuku. Check in online for ANA NH113 aisle seat on Mar 20.",
+      activity: "Next action: Premier Hotel Cabin booked for Mar 22 arrival. Check in online for ANA NH113 aisle seat on Mar 20.",
       tip: "Dec 22: $3,224 tour installment due. Acquire water-resistant tattoo sleeves for onsens before departure.",
       products: localProducts,
       activeMilestone: localMilestone,
@@ -1155,7 +1212,7 @@ Traveler Profile & Rules from Master Hub:
         {
           icon: "📋",
           category: "Upcoming Deadlines & Actions",
-          content: "• ASAP: Reserve Tokyo buffer hotel (Citadines Shinjuku) for March 22 arrival.\n• Dec 22, 2026: 1st WeTravel tour installment of $3,224 due.\n• Dec 24, 2026: Submit Passport Information & Emergency Contact forms via WeTravel dashboard.\n• Feb 22, 2027: Final WeTravel installment of $649 due (Mt. Fuji add-on balance).\n• Feb 28, 2027 @ 7:00 PM CST (Mar 1, 10:00 AM JST): SmartEX opens reservations for March 31 Nozomi bullet train (Shin-Osaka ➔ Tokyo). Reserve rear-row seat with oversized baggage area.\n• Mar 20, 2027 @ 11:10 AM CST: Check in online for ANA NH113 (opens exactly 24h prior) to swap middle seat to aisle/window. [eTicket: 0162153570261 | Name: JOSHUADANIEL WISE].\n• Mar 21, 2027 @ 7:00 AM CST: Flight departure LIT (UA5240) ➔ IAH ➔ HND (NH113).\n• Pending: Coordinate Universal Studios Japan (USJ) Super Nintendo World admission with tour host Peter."
+          content: "• Completed: Tokyo buffer hotel (Premier Hotel -CABIN- Shinjuku) booked for March 22 arrival.\n• Dec 22, 2026: 1st WeTravel tour installment of $3,224 due.\n• Dec 24, 2026: Submit Passport Information & Emergency Contact forms via WeTravel dashboard.\n• Feb 22, 2027: Final WeTravel installment of $649 due (Mt. Fuji add-on balance).\n• Feb 28, 2027 @ 7:00 PM CST (Mar 1, 10:00 AM JST): SmartEX opens reservations for March 31 Nozomi bullet train (Shin-Osaka ➔ Tokyo). Reserve rear-row seat with oversized baggage area.\n• Mar 20, 2027 @ 11:10 AM CST: Check in online for ANA NH113 (opens exactly 24h prior) to swap middle seat to aisle/window. [eTicket: 0162153570261 | Name: JOSHUADANIEL WISE].\n• Mar 21, 2027 @ 7:00 AM CST: Flight departure LIT (UA5240) ➔ IAH ➔ HND (NH113).\n• Pending: Coordinate Universal Studios Japan (USJ) Super Nintendo World admission with tour host Peter."
         },
         {
           icon: "♨️",

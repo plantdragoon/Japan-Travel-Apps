@@ -9,6 +9,9 @@
 // Live Web Dashboard URL (GitHub Pages travel tracker)
 const WEB_DASHBOARD_URL = "https://plantdragoon.github.io/Japan-Travel-Apps/";
 
+// Live Dynamic Feed URL (Google Apps Script read-only micro-API)
+const DYNAMIC_FEED_URL = "https://script.google.com/macros/s/AKfycbw6r0Teb_b1r_zarywIeLrYJhgF_NO6vW0muCKti64YB7Ir6hs6SXgZe81vnY8t14uyMA/exec";
+
 // Flight Tracker Provider: "flightaware" (Live radar tracking) | "google" (Google Flight Status)
 const FLIGHT_TRACKER_MODE = "flightaware";
 
@@ -258,12 +261,12 @@ const TRIP_SCHEDULE = {
   "2027-03-22": {
     city: "Tokyo",
     region: "Shinjuku (Arrival Night)",
-    mapQuery: "Citadines Shinjuku Tokyo",
-    statusSummary: "Josh landed at Tokyo Haneda Airport (3:25 PM JST)! Headed to Citadines Shinjuku Tokyo to check in, unpack, explore local Shinjuku, and rest up before the tour kicks off tomorrow.",
+    mapQuery: "Premier Hotel -CABIN- Shinjuku",
+    statusSummary: "Josh landed at Tokyo Haneda Airport (3:25 PM JST)! Headed to Premier Hotel -CABIN- Shinjuku to check in, unpack, explore local Shinjuku, and rest up before the tour kicks off tomorrow.",
     mediumSummary: "Landed at Tokyo Haneda! Heading to Citadines Shinjuku to check in & rest.",
     todaysFocus: "Haneda arrival transit, digital Suica activation, dinner in Shinjuku, and settling into Citadines Shinjuku.",
     hotel: {
-      name: "Citadines Shinjuku Tokyo",
+      name: "Premier Hotel -CABIN- Shinjuku",
       address: "1-28-13 Shinjuku, Shinjuku City, Tokyo 160-0022",
       addressJa: "東京都新宿区新宿1-28-13",
       phone: "+81 3-5379-7208"
@@ -1231,15 +1234,191 @@ async function makeWidget(family = "medium") {
 }
 
 // -------------------------------------------------------------
+// DYNAMIC GOOGLE DOC ITINERARY PARSER
+// Scans day-to-day headings & activities from live Google Doc feed
+// -------------------------------------------------------------
+function parseDocItinerary(text) {
+  if (!text) return null;
+  const days = {};
+
+  const dateConfigs = [
+    { key: "2027-03-21", regex: /Sun,\s*Mar\s*21\s*\((.*?)\):?/i, city: "Tokyo" },
+    { key: "2027-03-22", regex: /Mon,\s*Mar\s*22\s*\((.*?)\):?/i, city: "Tokyo" },
+    { key: "2027-03-23", regex: /Tue,\s*Mar\s*23\s*\((.*?)\):?/i, city: "Tokyo" },
+    { key: "2027-03-24", regex: /Wed,\s*Mar\s*24\s*\((.*?)\):?/i, city: "Tokyo" },
+    { key: "2027-03-25", regex: /Thu,\s*Mar\s*25\s*\((.*?)\):?/i, city: "Tokyo" },
+    { key: "2027-03-26", regex: /Fri,\s*Mar\s*26\s*\((.*?)\):?/i, city: "Kyoto" },
+    { key: "2027-03-27", regex: /Sat,\s*Mar\s*27\s*\((.*?)\):?/i, city: "Kyoto" },
+    { key: "2027-03-28", regex: /Sun,\s*Mar\s*28\s*\((.*?)\):?/i, city: "Osaka" },
+    { key: "2027-03-29", regex: /Mon,\s*Mar\s*29\s*\((.*?)\):?/i, city: "Osaka" },
+    { key: "2027-03-30", regex: /Tue,\s*Mar\s*30\s*\((.*?)\):?/i, city: "Osaka" },
+    { key: "2027-03-31", regex: /Wed,\s*Mar\s*31\s*\((.*?)\):?/i, city: "Tokyo / Transit" }
+  ];
+
+  const lines = text.split('\n').map(l => l.trim());
+
+  dateConfigs.forEach((cfg) => {
+    let startIdx = -1;
+    let headingTitle = "";
+    for (let i = 0; i < lines.length; i++) {
+      let m = lines[i].match(cfg.regex);
+      if (!m) {
+        let fallbackRegex = new RegExp(`Mar(?:ch)?\\s*${cfg.key.split('-')[2]}\\s*\\((.*?)\\):?`, 'i');
+        m = lines[i].match(fallbackRegex);
+      }
+      if (m) {
+        startIdx = i;
+        headingTitle = m[1].trim();
+        break;
+      }
+    }
+
+    if (startIdx !== -1) {
+      let endIdx = lines.length;
+      for (let j = startIdx + 1; j < lines.length; j++) {
+        let isNextDay = dateConfigs.some(d => d.regex.test(lines[j]) || new RegExp(`Mar(?:ch)?\\s*${d.key.split('-')[2]}\\s*\\(`, 'i').test(lines[j]));
+        let isNextSection = /^\d+\.\s+[A-Z]/.test(lines[j]);
+        if (isNextDay || isNextSection) {
+          endIdx = j;
+          break;
+        }
+      }
+
+      let bodyLines = [];
+      let hotelFound = "";
+      for (let k = startIdx + 1; k < endIdx; k++) {
+        let line = lines[k];
+        if (!line) continue;
+        if (/^Overnight:\s*(.+)/i.test(line)) {
+          let hMatch = line.match(/^Overnight:\s*([^,(]+)/i);
+          if (hMatch) hotelFound = hMatch[1].trim();
+        } else {
+          bodyLines.push(line);
+        }
+      }
+
+      let summary = bodyLines.slice(0, 3).join(' ');
+      let focus = bodyLines[0] || headingTitle;
+
+      days[cfg.key] = {
+        title: headingTitle,
+        hotelName: hotelFound,
+        summary: summary,
+        focus: focus
+      };
+    }
+  });
+
+  return days;
+}
+
+// -------------------------------------------------------------
 // DYNAMIC TRIP RESOLVER
 // -------------------------------------------------------------
 async function loadCurrentStatus() {
   let now = new Date();
   let jstStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' }).format(now);
 
+  // 1. Live Dynamic Feed Sync with Smart Local Caching (10-minute TTL)
+  let liveDocText = "";
+  let fm = null;
+  let cacheFile = "";
+  try {
+    fm = FileManager.local();
+    cacheFile = fm.joinPath(fm.documentsDirectory(), "JapanTrackerFeedCache.json");
+    if (fm.fileExists(cacheFile)) {
+      let cached = JSON.parse(fm.readString(cacheFile));
+      if (cached && cached.text) {
+        liveDocText = cached.text;
+        // If cache is fresh (< 10 minutes old), skip network call completely
+        if (Date.now() - (cached.timestamp || 0) < 10 * 60 * 1000) {
+          req = null;
+        }
+      }
+    }
+  } catch(e) {}
+
+  if (typeof DYNAMIC_FEED_URL !== "undefined" && DYNAMIC_FEED_URL && (!liveDocText || (fm && cacheFile && Date.now() - (JSON.parse(fm.readString(cacheFile) || "{}").timestamp || 0) >= 10 * 60 * 1000))) {
+    try {
+      let req = new Request(DYNAMIC_FEED_URL);
+      req.timeoutInterval = 4;
+      let feed = await req.loadJSON();
+      if (feed && feed.status === "success" && feed.fullText) {
+        liveDocText = feed.fullText;
+        if (fm && cacheFile) {
+          fm.writeString(cacheFile, JSON.stringify({ timestamp: Date.now(), text: liveDocText }));
+        }
+      }
+    } catch(e) {}
+  }
+
   let departureDate = new Date("2027-03-21T07:00:00-05:00");
   let returnDate = new Date("2027-03-31T21:54:00-05:00");
   let diffDays = Math.ceil((departureDate - now) / 86400000);
+
+  // Dynamic Arrival Hotel parsing if changed in live doc
+  // 2. Full Dynamic Day-to-Day Itinerary & Hotel Sync from Live Doc
+  if (liveDocText) {
+    try {
+      let parsedDays = parseDocItinerary(liveDocText);
+      if (parsedDays) {
+        for (let [dateStr, pDay] of Object.entries(parsedDays)) {
+          if (TRIP_SCHEDULE[dateStr]) {
+            if (pDay.title) TRIP_SCHEDULE[dateStr].stage = pDay.title;
+            if (pDay.summary) {
+              TRIP_SCHEDULE[dateStr].statusSummary = pDay.summary;
+              // Clean mediumSummary (under 95 chars) for zero-ellipsis widget face
+              let shortTxt = pDay.summary.split('.')[0] + '.';
+              if (shortTxt.length > 95) shortTxt = shortTxt.substring(0, 92) + '...';
+              TRIP_SCHEDULE[dateStr].mediumSummary = shortTxt;
+            }
+            if (pDay.focus) TRIP_SCHEDULE[dateStr].todaysFocus = pDay.focus;
+            // Dynamic hotel mapping
+            if (pDay.hotelName) {
+              if (pDay.hotelName.includes("CABIN") || pDay.hotelName.includes("Premier")) {
+                TRIP_SCHEDULE[dateStr].hotel = {
+                  name: "Premier Hotel Cabin",
+                  fullName: "Premier Hotel -CABIN- Shinjuku",
+                  address: "2-40-3 Kabukicho, Shinjuku City, Tokyo 160-0021",
+                  addressJa: "東京都新宿区歌舞伎町2-40-3",
+                  phone: "+81 3-3205-6300"
+                };
+              } else if (pDay.hotelName.includes("Citadines")) {
+                TRIP_SCHEDULE[dateStr].hotel = {
+                  name: "Citadines Shinjuku",
+                  fullName: "Citadines Shinjuku Tokyo",
+                  address: "1-28-13 Shinjuku, Shinjuku City, Tokyo 160-0022",
+                  addressJa: "東京都新宿区新宿1-28-13",
+                  phone: "+81 3-5379-7208"
+                };
+              } else if (pDay.hotelName.includes("Groove")) {
+                TRIP_SCHEDULE[dateStr].hotel = {
+                  name: "Hotel Groove Shinjuku",
+                  address: "1-29-1 Kabukicho, Shinjuku City, Tokyo 160-0021",
+                  addressJa: "東京都新宿区歌舞伎町1-29-1",
+                  phone: "+81 3-6233-8888"
+                };
+              } else if (pDay.hotelName.includes("Solaria")) {
+                TRIP_SCHEDULE[dateStr].hotel = {
+                  name: "Solaria Nishitetsu Kyoto",
+                  address: "509 Kaminakajimacho, Nakagyo Ward, Kyoto 604-0924",
+                  addressJa: "京都府京都市中京区上中島町509",
+                  phone: "+81 75-708-5757"
+                };
+              } else if (pDay.hotelName.includes("voco")) {
+                TRIP_SCHEDULE[dateStr].hotel = {
+                  name: "voco Osaka Central",
+                  address: "1-7-1 Kyomachibori, Nishi Ward, Osaka 550-0003",
+                  addressJa: "大阪府大阪市西区京町堀1-7-1",
+                  phone: "+81 6-6445-1100"
+                };
+              }
+            }
+          }
+        }
+      }
+    } catch(e) {}
+  }
 
   // Pre-trip mode
   if (diffDays > 0) {
@@ -1256,7 +1435,7 @@ async function loadCurrentStatus() {
         address: "Little Rock, AR, USA (Pre-Trip Preparation)",
         addressJa: "アメリカ合衆国 アーカンソー州リトルロック (出発前)",
         phone: "N/A",
-        note: "Josh has not departed for Japan yet! Flight takeoff is scheduled for March 21, 2027. First hotel basecamp in Tokyo will be Citadines Shinjuku Tokyo upon arrival."
+        note: "Josh has not departed for Japan yet! Flight takeoff is scheduled for March 21, 2027. First hotel basecamp in Tokyo will be Premier Hotel -CABIN- Shinjuku upon arrival."
       },
       isFlightDay: false
     };
@@ -1617,7 +1796,7 @@ async function showHotelSheet(info) {
       <div class="card">
         <div class="card-title" style="color: #93c5fd;">📍 Hotel Details & Tour Base</div>
         <div style="font-size: 12px; color: #cbd5e1; line-height: 1.5;">
-          • <strong>Tokyo Arrival (Mar 22 - 23):</strong> Citadines Shinjuku Tokyo<br>
+          • <strong>Tokyo Arrival (Mar 22 - 23):</strong> Premier Hotel -CABIN- Shinjuku<br>
           • <strong>Tokyo Tour Base (Mar 23 - 26):</strong> Hotel Groove Shinjuku (Tokyu Kabukicho Tower)<br>
           • <strong>Kyoto (Mar 26 - 28):</strong> Solaria Nishitetsu Hotel Kyoto Premier<br>
           • <strong>Osaka (Mar 28 - 31):</strong> voco Osaka Central (IHG)<br>

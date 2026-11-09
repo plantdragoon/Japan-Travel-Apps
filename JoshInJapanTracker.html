@@ -1113,6 +1113,131 @@
       }
     }
 
+    const DYNAMIC_FEED_URL = "https://script.google.com/macros/s/AKfycbw6r0Teb_b1r_zarywIeLrYJhgF_NO6vW0muCKti64YB7Ir6hs6SXgZe81vnY8t14uyMA/exec";
+
+    // Dynamic Google Doc Itinerary Parser
+    function parseDocItinerary(text) {
+      if (!text) return null;
+      const days = {};
+      const dateConfigs = [
+        { key: "2027-03-21", regex: /Sun,\s*Mar\s*21\s*\((.*?)\):?/i },
+        { key: "2027-03-22", regex: /Mon,\s*Mar\s*22\s*\((.*?)\):?/i },
+        { key: "2027-03-23", regex: /Tue,\s*Mar\s*23\s*\((.*?)\):?/i },
+        { key: "2027-03-24", regex: /Wed,\s*Mar\s*24\s*\((.*?)\):?/i },
+        { key: "2027-03-25", regex: /Thu,\s*Mar\s*25\s*\((.*?)\):?/i },
+        { key: "2027-03-26", regex: /Fri,\s*Mar\s*26\s*\((.*?)\):?/i },
+        { key: "2027-03-27", regex: /Sat,\s*Mar\s*27\s*\((.*?)\):?/i },
+        { key: "2027-03-28", regex: /Sun,\s*Mar\s*28\s*\((.*?)\):?/i },
+        { key: "2027-03-29", regex: /Mon,\s*Mar\s*29\s*\((.*?)\):?/i },
+        { key: "2027-03-30", regex: /Tue,\s*Mar\s*30\s*\((.*?)\):?/i },
+        { key: "2027-03-31", regex: /Wed,\s*Mar\s*31\s*\((.*?)\):?/i }
+      ];
+      const lines = text.split('\n').map(l => l.trim());
+      dateConfigs.forEach((cfg) => {
+        let startIdx = -1;
+        let headingTitle = "";
+        for (let i = 0; i < lines.length; i++) {
+          let m = lines[i].match(cfg.regex);
+          if (!m) {
+            let fallbackRegex = new RegExp(`Mar(?:ch)?\\s*${cfg.key.split('-')[2]}\\s*\\((.*?)\\):?`, 'i');
+            m = lines[i].match(fallbackRegex);
+          }
+          if (m) { startIdx = i; headingTitle = m[1].trim(); break; }
+        }
+        if (startIdx !== -1) {
+          let endIdx = lines.length;
+          for (let j = startIdx + 1; j < lines.length; j++) {
+            let isNextDay = dateConfigs.some(d => d.regex.test(lines[j]) || new RegExp(`Mar(?:ch)?\\s*${d.key.split('-')[2]}\\s*\\(`, 'i').test(lines[j]));
+            let isNextSection = /^\d+\.\s+[A-Z]/.test(lines[j]);
+            if (isNextDay || isNextSection) { endIdx = j; break; }
+          }
+          let bodyLines = [];
+          let hotelFound = "";
+          for (let k = startIdx + 1; k < endIdx; k++) {
+            let line = lines[k];
+            if (!line) continue;
+            if (/^Overnight:\s*(.+)/i.test(line)) {
+              let hMatch = line.match(/^Overnight:\s*([^,(]+)/i);
+              if (hMatch) hotelFound = hMatch[1].trim();
+            } else {
+              bodyLines.push(line);
+            }
+          }
+          days[cfg.key] = {
+            title: headingTitle,
+            hotelName: hotelFound,
+            summary: bodyLines.slice(0, 3).join(' '),
+            focus: bodyLines[0] || headingTitle
+          };
+        }
+      });
+      return days;
+    }
+
+    // Live Dynamic Document Sync (Asynchronous with 5-Minute Client-Side Caching)
+    async function syncLiveDocFeed() {
+      const CACHE_KEY = "japan_doc_feed_data";
+      const CACHE_TIME_KEY = "japan_doc_feed_timestamp";
+      const TTL_MS = 5 * 60 * 1000; // 5 minutes TTL to avoid excessive API hits
+
+      function applyParsedData(fullText) {
+        const parsed = parseDocItinerary(fullText);
+        if (parsed) {
+          for (const [dateStr, pDay] of Object.entries(parsed)) {
+            if (SCHEDULE[dateStr]) {
+              if (pDay.title) SCHEDULE[dateStr].stage = pDay.title;
+              if (pDay.summary) SCHEDULE[dateStr].blurb = pDay.summary;
+              if (pDay.focus) SCHEDULE[dateStr].focus = pDay.focus;
+              if (pDay.hotelName) {
+                if (pDay.hotelName.includes("CABIN") || pDay.hotelName.includes("Premier")) {
+                  SCHEDULE[dateStr].hotel = "Premier Hotel -CABIN- Shinjuku";
+                  SCHEDULE[dateStr].address = "2-40-3 Kabukicho, Shinjuku City, Tokyo 160-0021";
+                  SCHEDULE[dateStr].addressJa = "東京都新宿区歌舞伎町2-40-3";
+                  SCHEDULE[dateStr].phone = "+81 3-3205-6300";
+                } else if (pDay.hotelName.includes("Citadines")) {
+                  SCHEDULE[dateStr].hotel = "Citadines Shinjuku Tokyo";
+                  SCHEDULE[dateStr].address = "1-28-13 Shinjuku, Shinjuku City, Tokyo 160-0022";
+                  SCHEDULE[dateStr].addressJa = "東京都新宿区新宿1-28-13";
+                  SCHEDULE[dateStr].phone = "+81 3-5379-7208";
+                }
+              }
+            }
+          }
+          if (document.getElementById('heroCity') && document.getElementById('heroCity').innerText.includes("PRE-TRIP")) {
+            showPreTripStatus();
+          }
+        }
+      }
+
+      // 1. Immediate 0ms render from cache if available
+      try {
+        const cachedTime = parseInt(localStorage.getItem(CACHE_TIME_KEY) || "0", 10);
+        const cachedText = localStorage.getItem(CACHE_KEY);
+        if (cachedText) {
+          applyParsedData(cachedText);
+          if (Date.now() - cachedTime < TTL_MS) {
+            return; // Cache fresh: skip network call completely
+          }
+        }
+      } catch (e) {}
+
+      // 2. Fetch fresh feed in background if stale or missing
+      try {
+        const res = await fetch(DYNAMIC_FEED_URL);
+        const data = await res.json();
+        if (data && data.status === "success" && data.fullText) {
+          applyParsedData(data.fullText);
+          try {
+            localStorage.setItem(CACHE_KEY, data.fullText);
+            localStorage.setItem(CACHE_TIME_KEY, Date.now().toString());
+          } catch(e) {}
+        }
+      } catch (e) {
+        console.log("Using cached travel schedule baseline.");
+      }
+    }
+    syncLiveDocFeed();
+
     function updateClocks() {
       const now = new Date();
       const joshZone = getJoshTimeZone(now);
@@ -1223,17 +1348,19 @@
       document.getElementById('heroStage').innerText = diffDays + " Days to Takeoff";
       document.getElementById('heroBlurb').innerText = "Once Josh departs for Japan on March 21, this dynamic tracker will update in real-time to show where Josh is, his active hotel basecamp, and what he is doing at any given moment according to his itinerary!";
       document.getElementById('heroFocus').innerHTML = "<strong>🎯 Pre-Trip Status:</strong> Packing gear & tour preparations. Tap any date chip below to preview the upcoming 10-day itinerary!";
-      document.getElementById('hotelName').innerText = "Citadines Shinjuku Tokyo (Arrival Night)";
-      document.getElementById('hotelAddress').innerText = "1-28-13 Shinjuku, Shinjuku City, Tokyo 160-0022";
-      document.getElementById('hotelAddressJa').innerText = "🇯🇵 東京都新宿区新宿1-28-13";
-      document.getElementById('hotelMapLink').href = "https://maps.apple.com/?q=" + encodeURIComponent("Citadines Shinjuku Tokyo 1-28-13 Shinjuku Tokyo");
-      document.getElementById('hotelPhoneLink').href = "tel:+81353797208";
-      document.getElementById('hotelPhoneLink').innerText = "📞 Call Front Desk (+81 3-5379-7208)";
+      document.getElementById('hotelName').innerText = "Little Rock, AR (Home Basecamp)";
+      document.getElementById('hotelAddress').innerText = "Little Rock, Arkansas, USA • Pre-Trip Preparation";
+      document.getElementById('hotelAddressJa').innerText = "🇺🇸 アメリカ合衆国 アーカンソー州リトルロック (出発前)";
+      document.getElementById('hotelMapLink').href = "https://maps.apple.com/?q=" + encodeURIComponent("Little Rock, Arkansas");
+      document.getElementById('hotelMapLink').innerText = "🗺️ View Little Rock";
+      document.getElementById('hotelPhoneLink').href = "tel:+17272645657";
+      document.getElementById('hotelPhoneLink').innerText = "📞 Emergency Travel Line";
 
       document.getElementById('dayDetailBox').innerHTML = `
         <strong style="color: #ffd166;">🎒 Pre-Trip Mode • ${diffDays} Days to Takeoff:</strong><br>
-        Josh's 10-day Japan adventure kicks off Sunday, March 21 on United & ANA via Houston (IAH) to Tokyo Haneda. Once in Japan, this space will actively reflect his status throughout the day.<br><br>
-        <strong>🏨 Arrival Basecamp:</strong> Citadines Shinjuku Tokyo (Mar 22–23), transferring to Hotel Groove Shinjuku on March 23.
+        Josh is currently in Little Rock, Arkansas preparing for Japan! His 10-day adventure kicks off Sunday, March 21 on United & ANA via Houston (IAH) to Tokyo Haneda.<br><br>
+        <strong>🏡 Current Basecamp:</strong> Little Rock, AR (Signifies Josh hasn't left yet!)<br>
+        <strong>🏨 First Japan Basecamp:</strong> Premier Hotel -CABIN- Shinjuku (Mar 22–23), transferring to Hotel Groove Shinjuku on March 23.
       `;
     }
 
