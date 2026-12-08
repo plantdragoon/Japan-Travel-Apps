@@ -261,86 +261,142 @@ async function makeWidget() {
   clkTxt.textColor = new Color("#dce8ff");
   clkTxt.rightAlignText();
 
+  let departureStart = new Date("2027-03-21T07:00:00-05:00");
+  let isPreTrip = info.isPreTrip !== undefined ? info.isPreTrip : (now < departureStart);
+
   w.addSpacer(9);
 
-  // Next Deadline Banner (Command Materia Orb)
-  if (ms) {
-    let mBox = w.addStack();
-    mBox.layoutHorizontally();
-    mBox.centerAlignContent();
-    mBox.backgroundColor = new Color("#03103d", 0.92);
-    mBox.borderWidth = 1.25;
-    mBox.borderColor = new Color("#d6e4ff", 0.65);
-    mBox.cornerRadius = 5;
-    mBox.setPadding(6, 9, 6, 9);
+  if (isPreTrip) {
+    // OPTION A (#1): Unified Pre-Trip Action Checklist (replaces redundant Deadline Strip + Today's Schedule)
+    let checklist = parsePreTripChecklist(info.rawDocText, now);
+    let fBox = w.addStack();
+    fBox.layoutVertically();
+    fBox.backgroundColor = new Color("#041654", 0.92);
+    fBox.borderWidth = 1.5;
+    fBox.borderColor = new Color("#d6e4ff", 0.78);
+    fBox.cornerRadius = 6;
+    fBox.setPadding(9, 11, 9, 11);
+    fBox.url = toBrowserUrl(DOC_URL || WEB_DASHBOARD_URL);
 
-    if (icons.command) {
-      let mOrb = mBox.addImage(icons.command);
-      mOrb.imageSize = new Size(13, 13);
-      mBox.addSpacer(6);
+    let fTop = fBox.addStack();
+    fTop.layoutHorizontally();
+    fTop.centerAlignContent();
+    if (icons.magic) {
+      let fOrb = fTop.addImage(icons.magic);
+      fOrb.imageSize = new Size(12, 12);
+      fTop.addSpacer(6);
     } else {
-      let mDot = mBox.addText("⏳ ");
-      mDot.font = Font.systemFont(9);
+      let fDot = fTop.addText("● ");
+      fDot.font = Font.boldSystemFont(9);
+      fDot.textColor = new Color("#6ee7b7");
+    }
+    let fLabel = fTop.addText("PRE-TRIP CHECKLIST");
+    fLabel.font = Font.heavySystemFont(8.5);
+    fLabel.textColor = new Color("#6ee7b7");
+
+    fTop.addSpacer();
+
+    if (checklist.nextDays !== null) {
+      let fDue = fTop.addText("Next in " + checklist.nextDays + "d");
+      fDue.font = Font.boldSystemFont(8.5);
+      fDue.textColor = new Color("#ffe066");
+    } else {
+      let fDocLink = fTop.addText("Doc ↗");
+      fDocLink.font = Font.boldSystemFont(8.5);
+      fDocLink.textColor = new Color("#ffe066");
     }
 
-    let mText = mBox.addText(ms.text);
-    mText.font = Font.boldSystemFont(9.5);
-    mText.textColor = new Color("#dce8ff");
-    mText.lineLimit = 1;
-    mText.minimumScaleFactor = 0.8;
+    fBox.addSpacer(4);
 
-    mBox.addSpacer();
+    for (let i = 0; i < checklist.items.length; i++) {
+      let itemTxt = fBox.addText("• " + checklist.items[i]);
+      itemTxt.font = i === 0 ? Font.semiboldSystemFont(10.5) : Font.mediumSystemFont(10);
+      itemTxt.textColor = i === 0 ? Color.white() : new Color("#dce8ff");
+      itemTxt.lineLimit = 1;
+      itemTxt.minimumScaleFactor = 0.85;
+      if (i < checklist.items.length - 1) fBox.addSpacer(2);
+    }
 
-    let mBadge = mBox.addText(ms.days > 0 ? (ms.days + "d left") : "Today");
-    mBadge.font = Font.heavySystemFont(9.5);
-    mBadge.textColor = new Color("#ffe066");
+    w.addSpacer(9);
+  } else {
+    // IN-TRIP MODE (Mar 21 – Mar 31): Milestone Countdown + Today's Schedule
+    if (ms) {
+      let mBox = w.addStack();
+      mBox.layoutHorizontally();
+      mBox.centerAlignContent();
+      mBox.backgroundColor = new Color("#03103d", 0.92);
+      mBox.borderWidth = 1.25;
+      mBox.borderColor = new Color("#d6e4ff", 0.65);
+      mBox.cornerRadius = 5;
+      mBox.setPadding(6, 9, 6, 9);
+
+      if (icons.command) {
+        let mOrb = mBox.addImage(icons.command);
+        mOrb.imageSize = new Size(13, 13);
+        mBox.addSpacer(6);
+      } else {
+        let mDot = mBox.addText("⏳ ");
+        mDot.font = Font.systemFont(9);
+      }
+
+      let mText = mBox.addText(ms.text);
+      mText.font = Font.boldSystemFont(9.5);
+      mText.textColor = new Color("#dce8ff");
+      mText.lineLimit = 1;
+      mText.minimumScaleFactor = 0.8;
+
+      mBox.addSpacer();
+
+      let mBadge = mBox.addText(ms.days > 0 ? (ms.days + "d left") : "Today");
+      mBadge.font = Font.heavySystemFont(9.5);
+      mBadge.textColor = new Color("#ffe066");
+
+      w.addSpacer(9);
+    }
+
+    let fBox = w.addStack();
+    fBox.layoutVertically();
+    fBox.backgroundColor = new Color("#041654", 0.92);
+    fBox.borderWidth = 1.5;
+    fBox.borderColor = new Color("#d6e4ff", 0.78);
+    fBox.cornerRadius = 6;
+    fBox.setPadding(9, 11, 9, 11);
+    fBox.url = toBrowserUrl(DOC_URL || WEB_DASHBOARD_URL);
+
+    let fTop = fBox.addStack();
+    fTop.layoutHorizontally();
+    fTop.centerAlignContent();
+    if (icons.magic) {
+      let fOrb = fTop.addImage(icons.magic);
+      fOrb.imageSize = new Size(12, 12);
+      fTop.addSpacer(6);
+    } else {
+      let fDot = fTop.addText("● ");
+      fDot.font = Font.boldSystemFont(9);
+      fDot.textColor = new Color("#6ee7b7");
+    }
+    let fLabel = fTop.addText("TODAY'S SCHEDULE");
+    fLabel.font = Font.heavySystemFont(8.5);
+    fLabel.textColor = new Color("#6ee7b7");
+
+    fTop.addSpacer();
+
+    let fDocLink = fTop.addText("Doc ↗");
+    fDocLink.font = Font.boldSystemFont(8.5);
+    fDocLink.textColor = new Color("#ffe066");
+
+    fBox.addSpacer(3);
+
+    let fMain = fBox.addText(info.activity);
+    fMain.font = Font.systemFont(11);
+    fMain.textColor = Color.white();
+    fMain.lineLimit = 3;
+    fMain.minimumScaleFactor = 0.85;
 
     w.addSpacer(9);
   }
 
-  // Schedule Focus Card (Magic Materia Orb)
-  let fBox = w.addStack();
-  fBox.layoutVertically();
-  fBox.backgroundColor = new Color("#041654", 0.92);
-  fBox.borderWidth = 1.5;
-  fBox.borderColor = new Color("#d6e4ff", 0.78);
-  fBox.cornerRadius = 6;
-  fBox.setPadding(9, 11, 9, 11);
-  fBox.url = toBrowserUrl(DOC_URL);
-
-  let fTop = fBox.addStack();
-  fTop.layoutHorizontally();
-  fTop.centerAlignContent();
-  if (icons.magic) {
-    let fOrb = fTop.addImage(icons.magic);
-    fOrb.imageSize = new Size(12, 12);
-    fTop.addSpacer(6);
-  } else {
-    let fDot = fTop.addText("● ");
-    fDot.font = Font.boldSystemFont(9);
-    fDot.textColor = new Color("#6ee7b7");
-  }
-  let fLabel = fTop.addText("TODAY'S SCHEDULE");
-  fLabel.font = Font.heavySystemFont(8.5);
-  fLabel.textColor = new Color("#6ee7b7");
-
-  fTop.addSpacer();
-
-  let fDocLink = fTop.addText("Doc ↗");
-  fDocLink.font = Font.boldSystemFont(8.5);
-  fDocLink.textColor = new Color("#ffe066");
-
-  fBox.addSpacer(3);
-
-  let fMain = fBox.addText(info.activity);
-  fMain.font = Font.systemFont(11);
-  fMain.textColor = Color.white();
-  fMain.lineLimit = 3;
-  fMain.minimumScaleFactor = 0.85;
-
-  w.addSpacer(9);
-
-  // Gemini Intel Card (Independent Violet Materia Orb + FF7 Glove Cursor)
+  // OPTION B (#2): Japan Briefing (Pre-Trip) vs Concierge Intel (In-Trip)
   let aBox = w.addStack();
   aBox.layoutVertically();
   aBox.backgroundColor = new Color("#290e5c", 0.94);
@@ -362,7 +418,7 @@ async function makeWidget() {
     aSparkle.font = Font.boldSystemFont(9);
     aSparkle.textColor = new Color("#ffe066");
   }
-  let aLabel = aTop.addText("CONCIERGE INTEL");
+  let aLabel = aTop.addText(isPreTrip ? "JAPAN BRIEFING" : "CONCIERGE INTEL");
   aLabel.font = Font.heavySystemFont(8.5);
   aLabel.textColor = new Color("#ffe066");
 
@@ -382,7 +438,7 @@ async function makeWidget() {
   let aTip = aBox.addText(info.tip);
   aTip.font = Font.mediumSystemFont(11);
   aTip.textColor = Color.white();
-  aTip.lineLimit = 3;
+  aTip.lineLimit = isPreTrip ? 4 : 3;
   aTip.minimumScaleFactor = 0.85;
 
   w.addSpacer(9);
@@ -551,26 +607,63 @@ function parseProductsFromDoc(txt) {
 }
 
 function parseMilestonesFromDoc(txt, now) {
-  if (!txt || typeof txt !== "string") return null;
+  let list = parsePreTripChecklist(txt, now);
+  if (list.items.length > 0 && list.nextDays !== null) {
+    return { text: list.items[0], days: list.nextDays };
+  }
+  return null;
+}
+
+function parseActionItemsFromDoc(rawTxt) {
+  if (!rawTxt || typeof rawTxt !== "string") return [];
+  let txt = rawTxt.replace(/\\([->])/g, "$1").replace(/\*\*/g, "");
   let sIdx = txt.search(/1\.\s*Action\s*Items/i);
   if (sIdx === -1) sIdx = txt.search(/Action\s*Items/i);
-  if (sIdx === -1) return null;
-
+  if (sIdx === -1) return [];
   let rest = txt.substring(sIdx);
-  let nextSectionIdx = rest.search(/\n\s*2\.\s*|\n\s*Flight\s*&/i);
-  let section = nextSectionIdx !== -1 ? rest.substring(0, nextSectionIdx) : rest;
+  let nextIdx = rest.search(/\n\s*2\.\s*Flight|\n\s*Flight\s*&/i);
+  let section = nextIdx !== -1 ? rest.substring(0, nextIdx) : rest;
+  return section.split("\n")
+    .map(l => l.trim().replace(/^[*\-•]+\s*/, "").trim())
+    .filter(l => l && !/^1\.\s*Action\s*Items/i.test(l) && !/^Action\s*Items:/i.test(l));
+}
 
-  let lines = section.split("\n");
+function parsePreTripChecklist(rawTxt, now) {
+  let rawLines = parseActionItemsFromDoc(rawTxt);
   let monthMap = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
-  let upcoming = [];
+  let dated = [];
+  let pending = [];
 
-  for (let line of lines) {
-    let trimmed = line.trim();
-    if (!trimmed.startsWith("*") && !trimmed.startsWith("-") && !trimmed.startsWith("•")) continue;
-    let clean = trimmed.replace(/^[*\-•]\s*/, "");
-    if (clean.toLowerCase().startsWith("action items") || clean.toLowerCase().startsWith("1.")) continue;
+  function formatCompact(line) {
+    let s = line
+      .replace(/https?:\/\/[^\s\)]+/g, "")
+      .replace(/,\s*202[67]/g, "")
+      .replace(/\s*\(vjw\.digital\.go\.jp\)/gi, "")
+      .replace(/\s*\(ANA Reservation:[^)]+\)/gi, "")
+      .replace(/\s*\(24 hours prior[^)]+\)/gi, "")
+      .replace(/\s*United checks you in[^.]+\.?/gi, "")
+      .replace(/\s*to generate immigration\/customs QR code and save a screenshot\.?/gi, " (QR code)")
+      .replace(/\s*on the SmartEX app\.?/gi, " (SmartEX)")
+      .replace(/\s*via WeTravel\.?/gi, "")
+      .replace(/\s*via the United App\/website\s*/gi, " on United ")
+      .replace(/:\s*/, " — ")
+      .replace(/\s+/g, " ")
+      .replace(/[.,;\s]+$/, "")
+      .trim();
+    if (s.length > 46) {
+      let cut = s.substring(0, 46);
+      let lastSpace = cut.lastIndexOf(" ");
+      s = lastSpace > 22 ? cut.substring(0, lastSpace) : cut;
+    }
+    return s;
+  }
 
-    let m = clean.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?(?:\s*@?\s*(\d{1,2}):(\d{2})\s*(AM|PM|am|pm)?)?/i);
+  let sourceLines = rawLines.length > 0
+    ? rawLines
+    : BASELINE_MILESTONES.map(([, t]) => t.replace(" • ", ": "));
+
+  for (let clean of sourceLines) {
+    let m = clean.match(/^\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?(?:\s*@?\s*(\d{1,2}):(\d{2})\s*(AM|PM|am|pm)?)?/i);
     if (m) {
       let mon = monthMap[m[1].toLowerCase().substring(0, 3)];
       let day = parseInt(m[2], 10);
@@ -583,45 +676,19 @@ function parseMilestonesFromDoc(txt, now) {
         if (m[6] && m[6].toUpperCase() === "PM" && hour < 12) hour += 12;
         if (m[6] && m[6].toUpperCase() === "AM" && hour === 12) hour = 0;
       }
-
       let d = new Date(year, mon, day, hour, min, 0);
       if (d > now) {
-        let label = clean.replace(/https?:\/\/[^\s\)]+/g, "").replace(/\s+/g, " ").trim();
-        // Remove trailing punctuation or parentheticals if overly long, without using ellipses
-        if (label.length > 46) {
-          let cut = label.substring(0, 46);
-          let lastSpace = cut.lastIndexOf(" ");
-          label = lastSpace > 20 ? cut.substring(0, lastSpace) : cut;
-        }
-        upcoming.push({ date: d, text: label });
+        dated.push({ date: d, text: formatCompact(clean) });
       }
+    } else if (/^pending\b/i.test(clean)) {
+      pending.push(formatCompact(clean));
     }
   }
 
-  if (upcoming.length > 0) {
-    upcoming.sort((a, b) => a.date - b.date);
-    let nextM = upcoming[0];
-    return {
-      text: nextM.text,
-      days: Math.ceil((nextM.date - now) / 86400000)
-    };
-  }
-  return null;
-}
-
-function parseActionItemsFromDoc(rawTxt) {
-  if (!rawTxt || typeof rawTxt !== "string") return [];
-  let txt = rawTxt.replace(/\\([->])/g, "$1").replace(/\*\*/g, "");
-  let sIdx = txt.search(/1\.\s*Action\s*Items/i);
-  if (sIdx === -1) return [];
-  let rest = txt.substring(sIdx);
-  let nextIdx = rest.search(/\n\s*2\.\s*Flight/i);
-  let section = nextIdx !== -1 ? rest.substring(0, nextIdx) : rest;
-  return section.split("\n")
-    .map(l => l.trim())
-    .filter(l => /^[*\-•]/.test(l))
-    .map(l => l.replace(/^[*\-•]+\s*/, "").trim())
-    .filter(Boolean);
+  dated.sort((a, b) => a.date - b.date);
+  let nextDays = dated.length > 0 ? Math.ceil((dated[0].date - now) / 86400000) : null;
+  let combined = dated.map(d => d.text).concat(pending).slice(0, 3);
+  return { items: combined, nextDays };
 }
 
 function parseDocItineraryConcierge(rawTxt) {
@@ -1401,8 +1468,12 @@ async function loadItinerary() {
   }
 
   let now = new Date();
+  let departureDate = new Date("2027-03-21T07:00:00-05:00");
+  let isPreTrip = now < departureDate;
+  let daysUntilTrip = Math.ceil((departureDate - now) / 86400000);
+  const CACHE_VERSION = 3;
 
-  // Gemini Caching Engine (1-Hour TTL / Text Hash Match)
+  // Gemini Caching Engine (1-Hour TTL / Text Hash + Mode Match)
   let fm = null;
   let geminiCachePath = "";
   try {
@@ -1411,7 +1482,7 @@ async function loadItinerary() {
     if (fm.fileExists(geminiCachePath)) {
       let cached = JSON.parse(fm.readString(geminiCachePath));
       let hash = hashDocText(txt);
-      if (cached && cached.data && cached.hash === hash && (Date.now() - (cached.timestamp || 0) < 60 * 60 * 1000)) {
+      if (cached && cached.version === CACHE_VERSION && Boolean(cached.isPreTrip) === isPreTrip && cached.data && cached.hash === hash && (Date.now() - (cached.timestamp || 0) < 60 * 60 * 1000)) {
         return cached.data;
       }
     }
@@ -1420,14 +1491,25 @@ async function loadItinerary() {
   if (GEMINI_KEY && GEMINI_KEY.length > 5 && txt.length > 50) {
     try {
       let ep = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${GEMINI_KEY}`;
+      let modeRules = isPreTrip
+        ? `MODE: PRE-TRIP BRIEFING (${now.toISOString().substring(0, 10)}, ${daysUntilTrip} days before March 21, 2027 departure).
+CRITICAL RULES FOR PRE-TRIP:
+- Do NOT write day-of-trip advice for today like "wear your Brooks Glycerin 23s today", "eat conbini salad chicken", or jet-lag sleep rules for today. Josh is at home in Little Rock preparing months in advance.
+- For "day", return "Countdown: ${daysUntilTrip} Days Until Takeoff".
+- For "activity", summarize the next 1-2 upcoming pre-trip deadlines from Section 1.
+- For "tip" (shown in the "JAPAN BRIEFING" box), write ONE interesting, practical "Know Before You Go" preview (under 115 chars) rotating across his real trip highlights, hotels, transit, or Japan rules—for example: Digital Suica in Apple Wallet, Tokyu Kabukicho Tower / Hotel Groove Shinjuku, SmartEX oversized baggage rule for Mar 31, tour luggage forwarding to Kyoto, Nov 2026 Narita tax-free airport refund rule, or Super Nintendo World at USJ. Do NOT repeat the payment deadline here.`
+        : `MODE: IN-TRIP ACTIVE TRAVEL (${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' }).format(now)} in Japan).
+- Tailor "city", "day", "activity", and "tip" strictly to what Josh is doing TODAY in Japan.`;
+
       let p = `You are a personal digital concierge for SideQuests Japan 2027.
+${modeRules}
 Return strictly valid JSON with this exact structure:
 {
   "city": "Tokyo",
   "day": "Countdown or Day Title",
   "weather": "63°F • Clear",
   "activity": "1 concise sentence of scheduled focus",
-  "tip": "1 punchy headline tip for the home screen widget face (under 120 chars)",
+  "tip": "1 punchy headline briefing/tip for the home screen widget face (under 115 chars)",
   "phrase": {
     "japanese": "おおきに",
     "romaji": "Ookini",
@@ -1471,7 +1553,7 @@ Traveler Profile & Rules from Master Hub:
 - Footwear: 18k-25k daily steps, Brooks Glycerin 23 shoes, slip-on etiquette for indoor temples/dining.
 - Dynamic Products: Parse EVERY single item listed in Section 4 ('Packing & Planned Purchases') of the document into the 'products' array.
 - Dynamic Milestones: Calculate the nearest upcoming deadline from Section 1 ('Action Items') relative to today (${now.toISOString().substring(0, 10)}).
-- Contextual Phrase: Select 1 phrase perfectly tailored to today's active destination/culture (e.g. Kyoto tea etiquette, Osaka Kansai-ben slang like 'Ookini', Hakone onsen kashikiri inquiry, or zero-alcohol ordering).
+- Contextual Phrase: Select 1 useful Japanese phrase (e.g. Kyoto tea etiquette, Osaka Kansai-ben slang like 'Ookini', onsen kashikiri inquiry, or ordering oolong tea).
 - Itinerary Context: ` + txt.substring(0, 16000);
 
       let r = new Request(ep);
@@ -1482,6 +1564,7 @@ Traveler Profile & Rules from Master Hub:
       let clean = res.candidates[0].content.parts[0].text.replace(/```json/g,"").replace(/```/g,"").trim();
       let parsed = JSON.parse(clean);
       if (parsed && parsed.tip) {
+        parsed.isPreTrip = isPreTrip;
         parsed.rawDocText = txt;
         let docProducts = parseProductsFromDoc(txt);
         if (!parsed.products || !Array.isArray(parsed.products) || parsed.products.length === 0) {
@@ -1500,7 +1583,7 @@ Traveler Profile & Rules from Master Hub:
         try {
           if (fm && geminiCachePath) {
             let hash = hashDocText(txt);
-            fm.writeString(geminiCachePath, JSON.stringify({ timestamp: Date.now(), hash: hash, data: parsed }));
+            fm.writeString(geminiCachePath, JSON.stringify({ version: CACHE_VERSION, isPreTrip, timestamp: Date.now(), hash: hash, data: parsed }));
           }
         } catch(e) {}
         return parsed;
@@ -1508,8 +1591,8 @@ Traveler Profile & Rules from Master Hub:
     } catch(e) {}
   }
 
-  // Pre-trip vs In-trip Fallbacks (used offline)
-  let days = Math.ceil((new Date("2027-03-21T07:00:00") - now) / 86400000);
+  // Pre-trip vs In-trip Fallbacks (used offline or without Gemini key)
+  let days = daysUntilTrip;
   let localProducts = parseProductsFromDoc(txt);
   if (localProducts.length === 0) localProducts = BASELINE_PRODUCTS;
   let localMilestone = parseMilestonesFromDoc(txt, now) || getMilestone(now);
@@ -1537,12 +1620,24 @@ Traveler Profile & Rules from Master Hub:
     let deadlinesContent = liveActionItems.length > 0
       ? liveActionItems.map(item => "• " + item).join("\n")
       : "• Completed: Tokyo buffer hotel (Premier Hotel -CABIN- Shinjuku, Booking.com 5978529912) booked for March 22 arrival.\n• Dec 22, 2026: 1st WeTravel tour installment of $3,224 due.\n• Feb 22, 2027: Final WeTravel installment of $649 due (Mt. Fuji add-on balance).\n• Feb 28, 2027: Book return Nozomi Shinkansen ticket (Shin-Osaka ➔ Shinagawa) on SmartEX. Reserve rear-row seat with oversized baggage area.\n• Mar 7, 2027: Complete Visit Japan Web registration (vjw.digital.go.jp) for immigration/customs QR code.\n• Mar 20, 2027 @ 7:00 AM CDT: Check in via United App/website (24h prior to LIT). Both boarding passes issued. [Conf: NX2F8R / ANA 2O5UDY | eTicket: 0162161409896 | Seat 25C confirmed].\n• Mar 21, 2027 @ 7:00 AM CDT: Flight departure LIT (UA4458) ➔ IAH (UA7937 / NH113) ➔ HND.\n• Pending: Coordinate Universal Studios Japan (USJ) ticket purchase with host Peter.";
+    let preTripBriefings = [
+      "Hotel Groove Shinjuku sits in Tokyu Kabukicho Tower — airport limo buses & 24h food are steps from the lobby.",
+      "Digital Suica in Apple Wallet lets you tap straight through Tokyo subways, JR trains, and vending machines.",
+      "On Feb 28, SmartEX opens seats for your Mar 31 Nozomi train — pick a rear-row seat for oversized luggage.",
+      "Tour luggage is forwarded Tokyo ➔ Kyoto on Mar 26 so you ride the 185 mph bullet train hands-free.",
+      "Japan's Nov 2026 tax-free rule: keep receipts & sealed goods to claim your refund at Narita Terminal 1.",
+      "Universal Studios Japan (Mar 30) includes Super Nintendo World and Donkey Kong Country with host Peter.",
+      "Osaka locals say 'Ookini' for thank you — you'll spend 3 nights at voco Osaka Central near Dotonbori.",
+      "Buffer night PIN 8611 is saved for Premier Hotel -CABIN- Shinjuku (Mar 22), just 300m north of Groove."
+    ];
+    let dayIndex = Math.floor(now.getTime() / 86400000) % preTripBriefings.length;
     return {
+      isPreTrip: true,
       city: "Tokyo",
-      day: `Countdown: ${days} Days Until LIT ✈ TYO`,
+      day: `Countdown: ${days} Days Until Takeoff`,
       weather: "63°F • Clear",
-      activity: localMilestone ? ("Next action: " + localMilestone.text) : "Next action: Dec 22 $3,224 tour installment. Premier Hotel Cabin booked (Mar 22); Seat 25C confirmed on ANA NH113.",
-      tip: localMilestone ? (localMilestone.text + " (" + localMilestone.days + "d left)") : "Dec 22: $3,224 tour installment due. Acquire water-resistant tattoo sleeves for onsens before departure.",
+      activity: localMilestone ? ("Next action: " + localMilestone.text) : "Next action: Dec 22 $3,224 tour installment.",
+      tip: preTripBriefings[dayIndex],
       products: localProducts,
       activeMilestone: localMilestone,
       customPlaces: dynamicCustomPlaces,
