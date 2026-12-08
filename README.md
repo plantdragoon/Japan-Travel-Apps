@@ -17,7 +17,7 @@ Two synchronized travel apps for Josh's 2027 Japan Adventure (Tokyo, Mt. Fuji, K
 
 ### 2. 🎒 Where's Josh? Family Tracker (`JapanFamilyTrackerWidget.js` & `index.html`)
 *For friends and family (100% safe, zero private document links):*
-- **iOS Home Screen Widget (`JapanFamilyTrackerWidget.js`)**: Real-time status, retro 8-bit Pixel Josh activity sprite (preparing, sleeping, morning, questing, dining, flying), dual clocks (JST vs Home), hotel basecamps, live flight radar (FlightAware), and 24/7 Tin Leg travel insurance & US Embassy emergency hub.
+- **iOS Home Screen Widget (`JapanFamilyTrackerWidget.js`)**: Real-time status, retro 8-bit Pixel Josh activity sprite (preparing, sleeping, morning, questing, dining, flying), dual clocks (JST vs Home), hotel basecamps, live flight radar (FlightAware), and U.S. Embassy Tokyo contact info.
 - **Standalone Web App (`index.html`)**: Interactive companion web tracker that family and friends can open in any browser (iPhone, Android, PC, Mac) without installing Scriptable.
   - **Live Web App**: [https://plantdragoon.github.io/Japan-Travel-Apps/](https://plantdragoon.github.io/Japan-Travel-Apps/)
 

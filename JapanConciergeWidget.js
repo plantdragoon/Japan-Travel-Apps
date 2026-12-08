@@ -30,18 +30,19 @@ function toBrowserUrl(url) {
 const BASELINE_PRODUCTS = [
   { name: "Quince Small Carry-On", category: "Primary Luggage", price: "~$120", note: "Hard-shell carry-on fits overhead bins on domestic & international flights", url: "https://www.quince.com/travel/hard-shell-small-carry-on-suitcase" },
   { name: "Wandf Foldable Travel Duffle (20L)", category: "Packable Souvenir Bag", price: "~$15", note: "Folds completely flat into luggage; unfolds for souvenirs on return flight", url: "https://www.amazon.com/WANDF-Foldable-Duffel-Luggage-Sports/dp/B073XH5543" },
-  { name: "Wander Plus Original Pillow", category: "Travel Pillow", price: "~$60", note: "Ergonomic neck support for the 13-hour IAH ✈ HND flight", url: "https://www.wander-plus.com/products/original-pillow?variant=50200148345153" },
+  { name: "Cabeau Evolution S3 Travel Pillow", category: "Travel Pillow", price: "~$40", note: "Ergonomic neck support for the 14-hour IAH ✈ HND flight", url: "https://cabeau.com/products/evolution-s3-neck-pillow" },
   { name: "Concept Global Travel Sling Bag", category: "Daypack / Sling (4L–6L)", price: "4L - 6L", note: "Everyday carry for phone, passport, coin pouch & battery pack", url: "https://conceptglobal.co/collections/travel-sling-bags" },
-  { name: "DiFOLD Origami Water Bottle", category: "Collapsible Water Bottle", price: "~$30", note: "Folds down flat to save daypack space when empty between stations", url: "https://difold.com/products/origami-bottle" },
-  { name: "ArmsEzzz Wearable Travel Armrest", category: "Long-Haul Flight Comfort", price: "~$35", note: "Shoulder-supported sling armrest for long flights", url: "https://armsezzz.com/products/armsezzz-travel-armrest" }
+  { name: "DiFOLD Origami Water Bottle", category: "Collapsible Water Bottle", price: "~$30", note: "Folds down flat to save daypack space when empty between stations", url: "https://difold.com/products/difold-origami-bottle-v2" },
+  { name: "ArmsEzzz Wearable Travel Armrest", category: "Long-Haul Flight Comfort", price: "~$35", note: "Shoulder-supported sling armrest for long flights", url: "https://armsezzz.com/products/armsezzz-travel-armrest" },
+  { name: "Mechanism Tray Table Mount", category: "Flight Accessory", price: "~$19–$25", note: "Compact airplane tray table mount for hands-free viewing", url: "https://getmechanism.com/products/tray-table-mount" }
 ];
 
 const BASELINE_MILESTONES = [
   ["2026-12-22T23:59:59", "Dec 22 • 1st Tour Installment ($3,224)"],
-  ["2026-12-24T23:59:59", "Dec 24 • Passport & Emergency Contact"],
   ["2027-02-22T23:59:59", "Feb 22 • Final Tour Installment ($649)"],
   ["2027-02-28T19:00:00", "Feb 28 @ 7 PM • SmartEX Nozomi Seats Open"],
-  ["2027-03-20T11:10:00", "Mar 20 @ 11:10 AM • ANA Aisle Seat Check-In"],
+  ["2027-03-07T23:59:59", "Mar 7 • Visit Japan Web Registration"],
+  ["2027-03-20T07:00:00", "Mar 20 @ 7 AM • United Check-In (NX2F8R)"],
   ["2027-03-21T07:00:00", "Mar 21 @ 7:00 AM • Departure Day ✈ LIT to TYO"]
 ];
 
@@ -81,7 +82,9 @@ const BASE_PLACES = [
   ["Dotonbori / Glico (Osaka)", "道頓堀", "大阪府大阪市中央区道頓堀1丁目", "道頓堀までお願いします。", "Dotonbori, Osaka"],
   ["Shinsekai / Tsutenkaku (Osaka)", "新世界・通天閣", "大阪府大阪市浪速区恵美須東1-18-6", "通天閣までお願いします。", "Tsutenkaku Tower, Osaka"],
   ["Tokyo Station (Shinkansen)", "東京駅", "東京都千代田区丸の内1丁目", "東京駅の八重洲口までお願いします。", "Tokyo Station"],
-  ["Haneda Airport (HND)", "羽田空港", "東京都大田区羽田空港", "羽田空港国際線ターミナルまでお願いします。", "Haneda Airport Terminal 3"]
+  ["Shinagawa Station (Shinkansen / N'EX)", "品川駅", "東京都港区高輪3丁目", "品川駅までお願いします。", "Shinagawa Station, Tokyo"],
+  ["Haneda Airport (HND)", "羽田空港", "東京都大田区羽田空港", "羽田空港国際線ターミナルまでお願いします。", "Haneda Airport Terminal 3"],
+  ["Narita Airport (NRT) Terminal 1", "成田空港 第1ターミナル", "千葉県成田市三里塚御料牧場1-1", "成田空港第1ターミナルまでお願いします。", "Narita Airport Terminal 1"]
 ];
 
 // -------------------------------------------------------------
@@ -402,7 +405,7 @@ function parseProductsFromDoc(txt) {
     let trimmed = line.trim();
     if (trimmed.startsWith("*") || trimmed.startsWith("-") || trimmed.startsWith("•")) {
       let content = trimmed.replace(/^[*\-•]\s*/, "");
-      if (content.toLowerCase().startsWith("packing & planned") || content.toLowerCase().startsWith("4.")) continue;
+      if (content.toLowerCase().startsWith("packing & planned") || content.toLowerCase().startsWith("4.") || content.toLowerCase().startsWith("tax-free shopping")) continue;
 
       let category = "Planned Gear";
       let name = content;
@@ -445,7 +448,11 @@ function parseProductsFromDoc(txt) {
 
       if (name.length > 1) {
         if (!url) {
-          url = "https://www.google.com/search?q=" + encodeURIComponent(name + " buy online");
+          let matchBase = BASELINE_PRODUCTS.find(bp => {
+            let bWords = bp.name.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+            return bWords.length > 0 && bWords.slice(0, 2).every(w => name.toLowerCase().includes(w));
+          });
+          url = matchBase ? matchBase.url : ("https://www.google.com/search?q=" + encodeURIComponent(name + " buy online"));
         }
         products.push({ name, category, price, note, url });
       }
@@ -513,30 +520,134 @@ function parseMilestonesFromDoc(txt, now) {
   return null;
 }
 
-function parseEmergencyHubFromDoc(txt) {
+function parseActionItemsFromDoc(rawTxt) {
+  if (!rawTxt || typeof rawTxt !== "string") return [];
+  let txt = rawTxt.replace(/\\([->])/g, "$1").replace(/\*\*/g, "");
+  let sIdx = txt.search(/1\.\s*Action\s*Items/i);
+  if (sIdx === -1) return [];
+  let rest = txt.substring(sIdx);
+  let nextIdx = rest.search(/\n\s*2\.\s*Flight/i);
+  let section = nextIdx !== -1 ? rest.substring(0, nextIdx) : rest;
+  return section.split("\n")
+    .map(l => l.trim())
+    .filter(l => /^[*\-•]/.test(l))
+    .map(l => l.replace(/^[*\-•]+\s*/, "").trim())
+    .filter(Boolean);
+}
+
+function parseDocItineraryConcierge(rawTxt) {
+  if (!rawTxt || typeof rawTxt !== "string") return null;
+  let txt = rawTxt.replace(/\\([->])/g, "$1").replace(/\*\*/g, "");
+  let sec3Start = txt.search(/3\.\s*Master\s+Daily\s+Itinerary/i);
+  let sec4Start = txt.search(/\n\s*4\.\s*Packing/i);
+  let itinSection = sec3Start !== -1
+    ? txt.substring(sec3Start, sec4Start !== -1 && sec4Start > sec3Start ? sec4Start : txt.length)
+    : txt;
+
+  let days = {};
+  let dateConfigs = [
+    { key: "2027-03-21", regex: /^(?:Sun,\s*)?Mar(?:ch)?\s*21\s*\((.*?)\):?/i },
+    { key: "2027-03-22", regex: /^(?:Mon,\s*)?Mar(?:ch)?\s*22\s*\((.*?)\):?/i },
+    { key: "2027-03-23", regex: /^(?:Tue,\s*)?Mar(?:ch)?\s*23\s*\((.*?)\):?/i },
+    { key: "2027-03-24", regex: /^(?:Wed,\s*)?Mar(?:ch)?\s*24\s*\((.*?)\):?/i },
+    { key: "2027-03-25", regex: /^(?:Thu,\s*)?Mar(?:ch)?\s*25\s*\((.*?)\):?/i },
+    { key: "2027-03-26", regex: /^(?:Fri,\s*)?Mar(?:ch)?\s*26\s*\((.*?)\):?/i },
+    { key: "2027-03-27", regex: /^(?:Sat,\s*)?Mar(?:ch)?\s*27\s*\((.*?)\):?/i },
+    { key: "2027-03-28", regex: /^(?:Sun,\s*)?Mar(?:ch)?\s*28\s*\((.*?)\):?/i },
+    { key: "2027-03-29", regex: /^(?:Mon,\s*)?Mar(?:ch)?\s*29\s*\((.*?)\):?/i },
+    { key: "2027-03-30", regex: /^(?:Tue,\s*)?Mar(?:ch)?\s*30\s*\((.*?)\):?/i },
+    { key: "2027-03-31", regex: /^(?:Wed,\s*)?Mar(?:ch)?\s*31\s*\((.*?)\):?/i }
+  ];
+  let lines = itinSection.split("\n").map(l => l.trim());
+  dateConfigs.forEach(cfg => {
+    let startIdx = -1;
+    let title = "";
+    for (let i = 0; i < lines.length; i++) {
+      let m = lines[i].match(cfg.regex);
+      if (m) { startIdx = i; title = m[1].trim(); break; }
+    }
+    if (startIdx !== -1) {
+      let endIdx = lines.length;
+      for (let j = startIdx + 1; j < lines.length; j++) {
+        if (dateConfigs.some(d => d.regex.test(lines[j])) || /^\d+\.\s+[A-Z]/.test(lines[j])) { endIdx = j; break; }
+      }
+      let bullets = [];
+      let hotelName = "";
+      for (let k = startIdx + 1; k < endIdx; k++) {
+        let line = lines[k].replace(/^[*\-•]+\s*/, "").trim();
+        if (!line) continue;
+        if (/^Overnight:\s*(.+)/i.test(line)) {
+          let hm = line.match(/^Overnight:\s*([^,(]+)/i);
+          if (hm) hotelName = hm[1].replace(/\.$/, "").trim();
+        } else {
+          bullets.push(line);
+        }
+      }
+      days[cfg.key] = { title, hotelName, bullets };
+    }
+  });
+  return days;
+}
+
+function hashDocText(str) {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) {
+    h = ((h << 5) + h) ^ str.charCodeAt(i);
+  }
+  return str.length + "_" + (h >>> 0).toString(36);
+}
+
+function parseEmergencyHubFromDoc(rawTxt) {
   let hub = {
     policy: "Tin Leg Platinum Policy",
     coverage: "$20,000 Trip Cancellation • $100,000 Medical",
     hotline: "+1 727-264-5657",
     tollFree: "844-927-9265",
     claimUrl: "https://tinleg.com/report-claim",
-    eTicket: "0162153570261",
+    confirmation: "United: NX2F8R | ANA: 2O5UDY",
+    eTicket: "0162161409896",
     passenger: "JOSHUADANIEL WISE",
     flights: [
-      { leg: "Depart Sun, Mar 21", details: "LIT 7:00 AM ➔ IAH 8:50 AM (United UA5240)" },
-      { leg: "Transpacific Leg", details: "IAH 11:10 AM ➔ HND Mar 22 3:25 PM (ANA NH113)" },
-      { leg: "Return Wed, Mar 31", details: "HND 5:15 PM ➔ ORD 3:15 PM (United UA882 / ANA NH114)" },
-      { leg: "Final Connecting Leg", details: "ORD 7:55 PM ➔ LIT 9:54 PM (United UA4542)" }
+      { leg: "Depart Sun, Mar 21", details: "LIT 7:00 AM CDT ➔ IAH 8:44 AM CDT (United UA4458 • Seat 9B)" },
+      { leg: "Transpacific Leg", details: "IAH 11:10 AM CDT ➔ HND Mar 22 3:25 PM JST (UA7937 / ANA NH113 • Seat 25C)" },
+      { leg: "Return Wed, Mar 31", details: "NRT 4:30 PM JST ➔ DEN 12:05 PM MDT (United UA142 • Seat 31A)" },
+      { leg: "Final Connecting Leg", details: "DEN 1:30 PM MDT ➔ LIT 4:42 PM CDT (United UA5760)" }
     ]
   };
 
-  if (!txt) return hub;
+  if (!rawTxt) return hub;
+  let txt = rawTxt.replace(/\\([->])/g, "$1").replace(/\*\*/g, "");
+  let secMatch = txt.search(/2\.\s*Flight\s*&/i);
+  let rest = secMatch !== -1 ? txt.substring(secMatch) : txt;
+  let nextSec = rest.search(/\n\s*3\.\s*Master/i);
+  let sec2 = nextSec !== -1 ? rest.substring(0, nextSec) : rest;
 
-  let etMatch = txt.match(/eTicket[:\s]+([0-9]{10,15})/i);
+  let confMatch = sec2.match(/Flight\s+Confirmation[^:]*:\s*([^\n]+)/i);
+  if (confMatch) hub.confirmation = confMatch[1].trim();
+
+  let etMatch = sec2.match(/eTicket(?:\s+Number)?[:\s]+([0-9]{10,15})/i);
   if (etMatch) hub.eTicket = etMatch[1];
 
-  let intlMatch = txt.match(/\+1[\s\-]?[0-9]{3}[\s\-]?[0-9]{3}[\s\-]?[0-9]{4}/);
+  let intlMatch = sec2.match(/\+1[\s\-]?[0-9]{3}[\s\-]?[0-9]{3}[\s\-]?[0-9]{4}/);
   if (intlMatch) hub.hotline = intlMatch[0];
+
+  let parsedFlights = [];
+  let lines = sec2.split("\n").map(l => l.replace(/^[*\-•\s]+/, "").trim()).filter(Boolean);
+  let currentGroup = "";
+  for (let line of lines) {
+    if (/^Departure\s+Flight/i.test(line)) { currentGroup = "Depart"; continue; }
+    if (/^Return\s+Flight/i.test(line)) { currentGroup = "Return"; continue; }
+    let fm = line.match(/^(\d{1,2}:\d{2}\s*[AP]M)\s+([A-Z]{3})\s*(?:->|➔|to)\s*(\d{1,2}:\d{2}\s*[AP]M)\s+([A-Z]{3})(?:\s+on\s+([A-Za-z]+\s+\d{1,2}))?\s*\(([^)]+)\)/i);
+    if (fm) {
+      let legPrefix = currentGroup === "Return" ? "Return Mar 31" : "Depart Mar 21";
+      let arrSuffix = fm[5] ? (" " + fm[5]) : "";
+      parsedFlights.push({
+        leg: `${legPrefix} (${fm[2]} ➔ ${fm[4]})`,
+        details: `${fm[2]} ${fm[1]} ➔ ${fm[4]} ${fm[3]}${arrSuffix} (${fm[6]})`
+      });
+    }
+  }
+  if (parsedFlights.length > 0) hub.flights = parsedFlights;
 
   return hub;
 }
@@ -730,6 +841,7 @@ async function showIntel(info, yen) {
         <div class="card-body">
           <div style="font-size: 12px; margin-bottom: 6px;">
             <strong>Policy:</strong> ${hub.policy} (${hub.coverage})<br>
+            <strong>Conf:</strong> <span style="color: #67e8f9; font-family: monospace;">${hub.confirmation}</span><br>
             <strong>eTicket:</strong> <span style="color: #ffd166; font-family: monospace; font-size: 13px;">${hub.eTicket}</span> (${hub.passenger})
           </div>
           <div class="emergency-grid">
@@ -1124,7 +1236,7 @@ async function loadItinerary() {
     geminiCachePath = fm.joinPath(fm.documentsDirectory(), "JapanConciergeGeminiCache.json");
     if (fm.fileExists(geminiCachePath)) {
       let cached = JSON.parse(fm.readString(geminiCachePath));
-      let hash = String(txt.length) + "_" + txt.substring(0, 40);
+      let hash = hashDocText(txt);
       if (cached && cached.data && cached.hash === hash && (Date.now() - (cached.timestamp || 0) < 60 * 60 * 1000)) {
         return cached.data;
       }
@@ -1186,7 +1298,7 @@ Traveler Profile & Rules from Master Hub:
 - Dynamic Products: Parse EVERY single item listed in Section 4 ('Packing & Planned Purchases') of the document into the 'products' array.
 - Dynamic Milestones: Calculate the nearest upcoming deadline from Section 1 ('Action Items') relative to today (${now.toISOString().substring(0, 10)}).
 - Contextual Phrase: Select 1 phrase perfectly tailored to today's active destination/culture (e.g. Kyoto tea etiquette, Osaka Kansai-ben slang like 'Ookini', Hakone onsen kashikiri inquiry, or zero-alcohol ordering).
-- Itinerary Context: ` + txt.substring(0, 10000);
+- Itinerary Context: ` + txt.substring(0, 16000);
 
       let r = new Request(ep);
       r.method = "POST";
@@ -1213,7 +1325,7 @@ Traveler Profile & Rules from Master Hub:
         }
         try {
           if (fm && geminiCachePath) {
-            let hash = String(txt.length) + "_" + txt.substring(0, 40);
+            let hash = hashDocText(txt);
             fm.writeString(geminiCachePath, JSON.stringify({ timestamp: Date.now(), hash: hash, data: parsed }));
           }
         } catch(e) {}
@@ -1227,22 +1339,45 @@ Traveler Profile & Rules from Master Hub:
   let localProducts = parseProductsFromDoc(txt);
   if (localProducts.length === 0) localProducts = BASELINE_PRODUCTS;
   let localMilestone = parseMilestonesFromDoc(txt, now) || getMilestone(now);
+  let liveActionItems = parseActionItemsFromDoc(txt);
+  let liveItinDays = parseDocItineraryConcierge(txt);
+  let liveHub = parseEmergencyHubFromDoc(txt);
+  let dynamicCustomPlaces = [];
+  if (liveItinDays) {
+    for (let dObj of Object.values(liveItinDays)) {
+      if (dObj.hotelName && !BASE_PLACES.some(bp => bp[0].toLowerCase().includes(dObj.hotelName.toLowerCase()) || dObj.hotelName.toLowerCase().includes(bp[0].split(" (")[0].toLowerCase()))) {
+        if (!dynamicCustomPlaces.some(cp => cp.label === dObj.hotelName)) {
+          dynamicCustomPlaces.push({
+            label: dObj.hotelName,
+            nameJa: dObj.hotelName,
+            addressJa: dObj.hotelName,
+            phrase: dObj.hotelName + "までお願いします。",
+            searchQuery: dObj.hotelName + " Japan"
+          });
+        }
+      }
+    }
+  }
 
   if (days > 0) {
+    let deadlinesContent = liveActionItems.length > 0
+      ? liveActionItems.map(item => "• " + item).join("\n")
+      : "• Completed: Tokyo buffer hotel (Premier Hotel -CABIN- Shinjuku, Booking.com 5978529912) booked for March 22 arrival.\n• Dec 22, 2026: 1st WeTravel tour installment of $3,224 due.\n• Feb 22, 2027: Final WeTravel installment of $649 due (Mt. Fuji add-on balance).\n• Feb 28, 2027: Book return Nozomi Shinkansen ticket (Shin-Osaka ➔ Shinagawa) on SmartEX. Reserve rear-row seat with oversized baggage area.\n• Mar 7, 2027: Complete Visit Japan Web registration (vjw.digital.go.jp) for immigration/customs QR code.\n• Mar 20, 2027 @ 7:00 AM CDT: Check in via United App/website (24h prior to LIT). Both boarding passes issued. [Conf: NX2F8R / ANA 2O5UDY | eTicket: 0162161409896 | Seat 25C confirmed].\n• Mar 21, 2027 @ 7:00 AM CDT: Flight departure LIT (UA4458) ➔ IAH (UA7937 / NH113) ➔ HND.\n• Pending: Coordinate Universal Studios Japan (USJ) ticket purchase with host Peter.";
     return {
       city: "Tokyo",
       day: `Countdown: ${days} Days Until LIT ✈ TYO`,
       weather: "63°F • Clear",
-      activity: "Next action: Premier Hotel Cabin booked for Mar 22 arrival. Check in online for ANA NH113 aisle seat on Mar 20.",
-      tip: "Dec 22: $3,224 tour installment due. Acquire water-resistant tattoo sleeves for onsens before departure.",
+      activity: localMilestone ? ("Next action: " + localMilestone.text) : "Next action: Dec 22 $3,224 tour installment. Premier Hotel Cabin booked (Mar 22); Seat 25C confirmed on ANA NH113.",
+      tip: localMilestone ? (localMilestone.text + " (" + localMilestone.days + "d left)") : "Dec 22: $3,224 tour installment due. Acquire water-resistant tattoo sleeves for onsens before departure.",
       products: localProducts,
       activeMilestone: localMilestone,
+      customPlaces: dynamicCustomPlaces,
       rawDocText: txt,
       expandedIntel: [
         {
           icon: "📋",
           category: "Upcoming Deadlines & Actions",
-          content: "• Completed: Tokyo buffer hotel (Premier Hotel -CABIN- Shinjuku) booked for March 22 arrival.\n• Dec 22, 2026: 1st WeTravel tour installment of $3,224 due.\n• Dec 24, 2026: Submit Passport Information & Emergency Contact forms via WeTravel dashboard.\n• Feb 22, 2027: Final WeTravel installment of $649 due (Mt. Fuji add-on balance).\n• Feb 28, 2027 @ 7:00 PM CST (Mar 1, 10:00 AM JST): SmartEX opens reservations for March 31 Nozomi bullet train (Shin-Osaka ➔ Tokyo). Reserve rear-row seat with oversized baggage area.\n• Mar 20, 2027 @ 11:10 AM CST: Check in online for ANA NH113 (opens exactly 24h prior) to swap middle seat to aisle/window. [eTicket: 0162153570261 | Name: JOSHUADANIEL WISE].\n• Mar 21, 2027 @ 7:00 AM CST: Flight departure LIT (UA5240) ➔ IAH ➔ HND (NH113).\n• Pending: Coordinate Universal Studios Japan (USJ) Super Nintendo World admission with tour host Peter."
+          content: deadlinesContent
         },
         {
           icon: "♨️",
@@ -1262,7 +1397,7 @@ Traveler Profile & Rules from Master Hub:
         {
           icon: "🚅",
           category: "Transit & Shinkansen Luggage",
-          content: "• Mar 26 (Tokyo ➔ Kyoto): Nozomi No. 23 (10:12 AM) is booked and handled for the entire group by SideQuests.\n• Mar 28 (Kyoto ➔ Nara ➔ Osaka): Handled via private chartered group coach bus.\n• Mar 31 (Shin-Osaka ➔ Tokyo): Independent return transit. SmartEX opens Feb 28 @ 7:00 PM CST (Mar 1 @ 10:00 AM JST). You MUST reserve a rear-row seat with oversized baggage area for your luggage.\n• Local Transit: Tap digital Suica / ICOCA in Apple Wallet for all subways and JR lines."
+          content: "• Mar 26 (Tokyo ➔ Kyoto): Nozomi No. 23 (10:12 AM) is booked and handled for the entire group by SideQuests.\n• Mar 28 (Kyoto ➔ Nara ➔ Osaka): Handled via private chartered group coach bus.\n• Mar 31 (Shin-Osaka ➔ Shinagawa ➔ NRT): 9:15 AM – 11:30 AM Nozomi Shinkansen (book Feb 28 on SmartEX with oversized baggage seat), then JR Narita Express (N'EX, ~11:50 AM – 12:55 PM) direct to Narita Terminal 1.\n• Local Transit: Tap digital Suica / ICOCA in Apple Wallet for all subways and JR lines."
         }
       ]
     };
@@ -1273,17 +1408,17 @@ Traveler Profile & Rules from Master Hub:
   let dailyFallback = {
     "2027-03-21": {
       city: "In Transit", day: "SideQuests Japan • Flight Day", weather: "68°F • Flight En Route",
-      activity: "Depart LIT (7:00 AM UA5240) ➔ IAH (11:10 AM ANA NH113) ➔ HND.",
-      tip: "Wear your Brooks Glycerin shoes and compression socks. Stay hydrated on the 13-hour transpacific flight!",
+      activity: "Depart LIT (7:00 AM UA4458) ➔ IAH (11:10 AM UA7937 / NH113) ➔ HND.",
+      tip: "Wear your Brooks Glycerin 23 shoes and compression socks. Stay hydrated on the 14-hour transpacific flight!",
       products: localProducts, activeMilestone: localMilestone, rawDocText: txt,
-      expandedIntel: [{ icon: "✈️", category: "Flight Schedule", content: "• LIT ➔ IAH: UA5240 departs 7:00 AM, arrives 8:50 AM.\n• IAH ➔ HND: ANA NH113 departs 11:10 AM, arrives Mar 22 @ 3:25 PM.\n• eTicket: 0162153570261 | Name: JOSHUADANIEL WISE." }]
+      expandedIntel: [{ icon: "✈️", category: "Flight Schedule", content: "• LIT ➔ IAH: UA4458 departs 7:00 AM CDT, arrives 8:44 AM CDT (Seat 9B Economy Plus).\n• IAH ➔ HND: UA7937 / ANA NH113 departs 11:10 AM CDT, arrives Mar 22 @ 3:25 PM JST (Seat 25C).\n• Conf: NX2F8R (ANA: 2O5UDY) | eTicket: 0162161409896 | Name: JOSHUADANIEL WISE." }]
     },
     "2027-03-22": {
       city: "Tokyo", day: "Tokyo Arrival • Buffer Night", weather: "59°F • Clear Evening",
       activity: "Land at Haneda (3:25 PM JST). Transit to Premier Hotel -CABIN- Shinjuku buffer hotel.",
       tip: "Pass immigration, activate digital Suica in Apple Wallet, and grab an easy dinner in Kabukicho before sleep.",
       products: localProducts, activeMilestone: localMilestone, rawDocText: txt,
-      expandedIntel: [{ icon: "🛬", category: "Arrival Logistics", content: "• Haneda Terminal 3 arrival @ 3:25 PM.\n• Transit: Keikyu Line to Shinagawa or Tokyo Monorail to Hamamatsucho, then JR Yamanote to Shinjuku.\n• Check in: Premier Hotel -CABIN- Shinjuku (2-40-3 Kabukicho)." }]
+      expandedIntel: [{ icon: "🛬", category: "Arrival Logistics", content: "• Haneda Terminal 3 arrival @ 3:25 PM.\n• Transit: Keikyu Line / Tokyo Monorail / Taxi to Shinjuku.\n• Check in: Premier Hotel -CABIN- Shinjuku (2-40-3 Kabukicho; Booking.com Conf: 5978529912, PIN: 8611)." }]
     },
     "2027-03-23": {
       city: "Tokyo", day: "Tokyo Transfer Day", weather: "61°F • Mild",
@@ -1339,7 +1474,7 @@ Traveler Profile & Rules from Master Hub:
       products: localProducts, activeMilestone: localMilestone, rawDocText: txt,
       expandedIntel: [
         { icon: "🦌", category: "Nara Excursion", content: "• Buffet breakfast at Solaria Nishitetsu (Included) & checkout.\n• Private bus to Nara Park (hundreds of wild bowing sika deer).\n• Todaiji Temple & the 15-meter bronze Great Buddha (Daibutsu, 752 AD)." },
-        { icon: "🏯", category: "Osaka Arrival & Dotonbori", content: "• Private coach to Osaka (~1 hour).\n• Osaka Castle (built 1583 by Toyotomi Hideyoshi).\n• Dotonbori entertainment district (neon Glico Running Man, takoyaki, okonomiyaki). Dinner on own.\n• Check in: voco Osaka Central for 2 nights." }
+        { icon: "🏯", category: "Osaka Arrival & Dotonbori", content: "• Private coach to Osaka (~1 hour).\n• Osaka Castle (built 1583 by Toyotomi Hideyoshi).\n• Dotonbori entertainment district (neon Glico Running Man, takoyaki, okonomiyaki). Dinner on own.\n• Check in: voco Osaka Central (3 nights total incl. Mar 30 post-tour night)." }
       ]
     },
     "2027-03-29": {
@@ -1363,14 +1498,35 @@ Traveler Profile & Rules from Master Hub:
     },
     "2027-03-31": {
       city: "Osaka & Tokyo", day: "Departure Day • Journey Home", weather: "61°F • Travel Day",
-      activity: "9:00 AM Nozomi to Tokyo ➔ Keikyu/Monorail to HND ➔ 5:15 PM flight home.",
-      tip: "Board your Nozomi with your reserved rear-row oversized baggage seat. Arrive HND by 1:30 PM!",
+      activity: "9:15 AM Nozomi to Shinagawa ➔ Narita Express (N'EX) to NRT ➔ 4:30 PM UA142 home.",
+      tip: "Board 9:15 AM Nozomi (oversized baggage seat), N'EX to NRT T1 (~1 PM), then 4:30 PM UA142 (Seat 31A)!",
       products: localProducts, activeMilestone: localMilestone, rawDocText: txt,
       expandedIntel: [
-        { icon: "🚅", category: "Shinkansen & Flight Schedule", content: "• Check out of voco Osaka Central.\n• 9:00 AM Nozomi Shinkansen from Shin-Osaka to Tokyo/Shinagawa (reserved on SmartEX).\n• Transit to Haneda Terminal 3.\n• 5:15 PM: Depart HND on ANA NH114 / UA882 to Chicago ORD (arrive 3:15 PM).\n• 7:55 PM: Depart ORD on UA4542 to LIT (arrive 9:54 PM CST)." }
+        { icon: "🚅", category: "Shinkansen, N'EX & Flight Schedule", content: "• Check out of voco Osaka Central after breakfast.\n• 9:15 AM – 11:30 AM: Nozomi Shinkansen from Shin-Osaka to Shinagawa (reserved on SmartEX).\n• ~11:50 AM – 12:55 PM: Transfer at Shinagawa to JR Narita Express (N'EX) direct to Narita Airport (NRT) Terminal 1.\n• 4:30 PM JST: Depart NRT on United UA142 (Seat 31A) to Denver DEN (arrive 12:05 PM MDT).\n• 1:30 PM MDT: Depart DEN on United UA5760 to Little Rock LIT (arrive 4:42 PM CDT)." },
+        { icon: "🧾", category: "Tax-Free Refund Reminder (Nov 2026 Rule)", content: "• Keep tax-free receipts and sealed items accessible—customs processes your consumption tax refund at Narita before checking bags." }
       ]
     }
   };
 
-  return dailyFallback[jstDateStr] || dailyFallback["2027-03-24"];
+  let selectedDay = dailyFallback[jstDateStr] || dailyFallback["2027-03-24"];
+  if (liveItinDays && liveItinDays[jstDateStr]) {
+    let ld = liveItinDays[jstDateStr];
+    if (ld.title) selectedDay.day = ld.title;
+    if (ld.bullets && ld.bullets.length > 0) {
+      selectedDay.activity = ld.bullets[0];
+      selectedDay.expandedIntel.unshift({
+        icon: "📅",
+        category: "Live Doc Itinerary (" + jstDateStr + ")",
+        content: ld.bullets.map(b => "• " + b).join("\n") + (ld.hotelName ? ("\n• Overnight: " + ld.hotelName) : "")
+      });
+    }
+    selectedDay.customPlaces = dynamicCustomPlaces;
+  }
+  if (jstDateStr === "2027-03-21" || jstDateStr === "2027-03-31") {
+    selectedDay.expandedIntel = [
+      { icon: "✈️", category: "Live Flight Schedule (" + liveHub.confirmation + ")", content: liveHub.flights.map(f => "• " + f.leg + ": " + f.details).join("\n") + "\n• eTicket: " + liveHub.eTicket },
+      ...selectedDay.expandedIntel
+    ];
+  }
+  return selectedDay;
 }

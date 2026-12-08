@@ -16,57 +16,63 @@ const DYNAMIC_FEED_URL = "https://script.google.com/macros/s/AKfycbw6r0Teb_b1r_z
 const FLIGHT_TRACKER_MODE = "flightaware";
 
 // -------------------------------------------------------------
-// VERIFIED FLIGHT TRACKER ROUTING
+// VERIFIED FLIGHT TRACKER ROUTING & LIVE SYNC STATE
 // -------------------------------------------------------------
+const LIVE_TRIP_TIMES = {
+  departureDate: new Date("2027-03-21T07:00:00-05:00"),
+  outboundDepMs: new Date("2027-03-21T11:10:00-05:00").getTime(),
+  outboundMidMs: new Date("2027-03-21T18:00:00-05:00").getTime(),
+  japanArrivalMs: new Date("2027-03-22T15:25:00+09:00").getTime(),
+  returnDepMs: new Date("2027-03-31T16:30:00+09:00").getTime(),
+  returnMidMs: new Date("2027-03-31T12:05:00-06:00").getTime(),
+  returnDate: new Date("2027-03-31T16:42:00-05:00")
+};
+
 function getActiveFlightTracker(now) {
   let iso = now.toISOString();
+  let outLegs = FLIGHT_RESERVATION.outbound.filter(x => !x.layover);
+  let retLegs = FLIGHT_RESERVATION.return.filter(x => !x.layover);
 
-  // Outbound Leg 1: Sun Mar 21 morning LIT -> IAH (approx 7:00 AM - 10:30 AM CST)
-  if (iso >= "2027-03-21T11:00:00Z" && iso < "2027-03-21T16:00:00Z") {
-    return {
-      flightNum: "UA 5240",
-      label: "✈️ Track UA5240",
-      flightaware: "https://www.flightaware.com/live/flight/UAL5240",
-      google: "https://www.google.com/search?q=United+5240+flight+status"
-    };
+  for (let i = 0; i < outLegs.length; i++) {
+    let leg = outLegs[i];
+    if (leg.depIso && leg.arrIso) {
+      let winStart = new Date(new Date(leg.depIso).getTime() - 2 * 3600 * 1000).toISOString();
+      let winEnd = new Date(new Date(leg.arrIso).getTime() + (i === outLegs.length - 1 ? 3 * 3600 * 1000 : 1 * 3600 * 1000)).toISOString();
+      if (iso >= winStart && iso < winEnd) {
+        let fNum = leg.flightNumber.replace(/\s*\/\s*.*/, "").trim();
+        return {
+          flightNum: fNum,
+          label: "✈️ Track " + fNum.replace(/\s+/g, ""),
+          flightaware: leg.flightAwareUrl,
+          google: "https://www.google.com/search?q=" + encodeURIComponent(fNum + " flight status")
+        };
+      }
+    }
   }
 
-  // Outbound Leg 2: Sun Mar 21 11:10 AM CST through landing in Tokyo Mon Mar 22 (IAH -> HND)
-  if (iso >= "2027-03-21T16:00:00Z" && iso < "2027-03-23T00:00:00Z") {
-    return {
-      flightNum: "NH 113",
-      label: "✈️ Track NH113",
-      flightaware: "https://www.flightaware.com/live/flight/ANA113",
-      google: "https://www.google.com/search?q=ANA+113+flight+status"
-    };
+  for (let i = 0; i < retLegs.length; i++) {
+    let leg = retLegs[i];
+    if (leg.depIso && leg.arrIso) {
+      let winStart = new Date(new Date(leg.depIso).getTime() - 2 * 3600 * 1000).toISOString();
+      let winEnd = new Date(new Date(leg.arrIso).getTime() + 2 * 3600 * 1000).toISOString();
+      if (iso >= winStart && iso < winEnd) {
+        let fNum = leg.flightNumber.replace(/\s*\/\s*.*/, "").trim();
+        return {
+          flightNum: fNum,
+          label: "✈️ Track " + fNum.replace(/\s+/g, ""),
+          flightaware: leg.flightAwareUrl,
+          google: "https://www.google.com/search?q=" + encodeURIComponent(fNum + " flight status")
+        };
+      }
+    }
   }
 
-  // Return Leg 1: Wed Mar 31 HND -> ORD (5:15 PM JST -> 3:15 PM CDT)
-  if (iso >= "2027-03-31T08:00:00Z" && iso < "2027-03-31T21:00:00Z") {
-    return {
-      flightNum: "UA 882",
-      label: "✈️ Track UA882",
-      flightaware: "https://www.flightaware.com/live/flight/UAL882",
-      google: "https://www.google.com/search?q=United+882+flight+status"
-    };
-  }
-
-  // Return Leg 2: Wed Mar 31 ORD -> LIT (7:55 PM CDT -> 9:54 PM CDT)
-  if (iso >= "2027-03-31T21:00:00Z" && iso < "2027-04-01T05:00:00Z") {
-    return {
-      flightNum: "UA 4542",
-      label: "✈️ Track UA4542",
-      flightaware: "https://www.flightaware.com/live/flight/SKW4542",
-      google: "https://www.google.com/search?q=United+4542+flight+status"
-    };
-  }
-
-  // Default / Pre-trip / In-country: Flagship ANA 113 transpacific flight
+  let flagship = outLegs[outLegs.length - 1] || { flightNumber: "NH 113", flightAwareUrl: "https://www.flightaware.com/live/flight/ANA113" };
   return {
-    flightNum: "NH 113",
+    flightNum: flagship.flightNumber,
     label: "✈️ Flight Tracker",
-    flightaware: "https://www.flightaware.com/live/flight/ANA113",
-    google: "https://www.google.com/search?q=ANA+113+flight+status"
+    flightaware: flagship.flightAwareUrl,
+    google: "https://www.google.com/search?q=" + encodeURIComponent(flagship.flightNumber + " flight status")
   };
 }
 
@@ -81,28 +87,20 @@ function getFlightUrl(now) {
 // -------------------------------------------------------------
 function getJoshTimeZone(now) {
   let t = now.getTime();
-  // Departure from Houston: Sun Mar 21, 2027 @ 11:10 AM CDT (16:10 UTC)
-  let tOutboundDep = new Date('2027-03-21T11:10:00-05:00').getTime();
-  // Pacific midpoint / Date Line crossing: approx Mar 21 @ 6:00 PM CDT (Mar 22 8:00 AM JST)
-  let tOutboundMid = new Date('2027-03-21T18:00:00-05:00').getTime();
-  // Landing at Tokyo Haneda: Mon Mar 22, 2027 @ 3:25 PM JST (06:25 UTC)
-  let tJapanArrival = new Date('2027-03-22T15:25:00+09:00').getTime();
-  // Departure from Tokyo Haneda: Wed Mar 31, 2027 @ 5:15 PM JST (08:15 UTC / 3:15 AM CDT)
-  let tReturnDep = new Date('2027-03-31T17:15:00+09:00').getTime();
-  // Pacific midpoint return: approx Mar 31 @ 11:00 PM JST (Mar 31 9:00 AM CDT)
-  let tReturnMid = new Date('2027-03-31T09:00:00-05:00').getTime();
-  // Touchdown Chicago ORD: Wed Mar 31, 2027 @ 3:15 PM CDT (20:15 UTC)
-  let tReturnORD = new Date('2027-03-31T15:15:00-05:00').getTime();
-  // Landing Little Rock LIT: Wed Mar 31, 2027 @ 9:54 PM CDT
-  let tHomeArrival = new Date('2027-03-31T21:54:00-05:00').getTime();
+  let tOutboundDep = LIVE_TRIP_TIMES.outboundDepMs;
+  let tOutboundMid = LIVE_TRIP_TIMES.outboundMidMs;
+  let tJapanArrival = LIVE_TRIP_TIMES.japanArrivalMs;
+  let tReturnDep = LIVE_TRIP_TIMES.returnDepMs;
+  let tReturnMid = LIVE_TRIP_TIMES.returnMidMs;
+  let tHomeArrival = LIVE_TRIP_TIMES.returnDate.getTime();
 
   if (t < tOutboundDep) {
     // Pre-trip: Little Rock, AR
     return {
       timeZone: 'America/Chicago',
-      label: 'JST (JOSH)',
-      webTitle: "Josh's Time • JST",
-      webSub: 'Josh Standard Time • Central (Little Rock, AR)',
+      label: "JOSH'S TIME",
+      webTitle: "Josh's Time (Central)",
+      webSub: 'Little Rock, Arkansas',
       isJapan: false,
       status: 'pre-trip'
     };
@@ -110,9 +108,9 @@ function getJoshTimeZone(now) {
     // Flight Leg 1 / early Pacific transit
     return {
       timeZone: 'America/Chicago',
-      label: 'JST (FLIGHT)',
-      webTitle: "Josh's Time • JST",
-      webSub: 'Josh Standard Time • In-Flight (Pacific Transit)',
+      label: "JOSH'S TIME",
+      webTitle: "Josh's Time (In Flight)",
+      webSub: 'On the way to Japan',
       isJapan: false,
       status: 'flight-outbound'
     };
@@ -120,9 +118,9 @@ function getJoshTimeZone(now) {
     // In Japan! (Crossed Pacific / Tokyo / Kyoto / Osaka)
     return {
       timeZone: 'Asia/Tokyo',
-      label: 'JST (JAPAN)',
-      webTitle: "Josh's Time • JST",
-      webSub: 'Japan Standard Time • Tokyo (UTC+9)',
+      label: "JOSH'S TIME",
+      webTitle: "Josh's Time (Japan)",
+      webSub: 'Japan Time (14 hrs ahead)',
       isJapan: true,
       status: 'japan'
     };
@@ -130,9 +128,9 @@ function getJoshTimeZone(now) {
     // Return flight early transpacific transit
     return {
       timeZone: 'Asia/Tokyo',
-      label: 'JST (FLIGHT)',
-      webTitle: "Josh's Time • JST",
-      webSub: 'Josh Standard Time • In-Flight Return',
+      label: "JOSH'S TIME",
+      webTitle: "Josh's Time (In Flight)",
+      webSub: 'Flying home to Arkansas',
       isJapan: false,
       status: 'flight-return'
     };
@@ -140,9 +138,9 @@ function getJoshTimeZone(now) {
     // Return to US airspace / Little Rock Home
     return {
       timeZone: 'America/Chicago',
-      label: 'JST (HOME)',
-      webTitle: "Josh's Time • JST",
-      webSub: 'Josh Standard Time • Central (Safely Home)',
+      label: "JOSH'S TIME",
+      webTitle: "Josh's Time (Central)",
+      webSub: 'Little Rock, Arkansas (Safely Home)',
       isJapan: false,
       status: 'home'
     };
@@ -155,85 +153,86 @@ function getJoshTimeZone(now) {
 // -------------------------------------------------------------
 const FLIGHT_RESERVATION = {
   passenger: "JOSHUADANIEL WISE",
-  eTicket: "0162153570261",
+  confirmation: "NX2F8R",
+  eTicket: "0162161409896",
   airline: "United Airlines & All Nippon Airways (ANA)",
   outbound: [
     {
-      flightNumber: "UA 5240",
-      airline: "United Airlines (CommuteAir)",
-      aircraft: "Embraer ERJ-145",
+      flightNumber: "UA 4458",
+      airline: "United Airlines (GoJet)",
+      aircraft: "Bombardier CRJ550",
       depCode: "LIT",
       depCity: "Little Rock, AR",
-      depTime: "Sun, Mar 21 @ 7:00 AM CST",
+      depTime: "Sun, Mar 21 @ 7:00 AM CDT",
       depIso: "2027-03-21T07:00:00-05:00",
       arrCode: "IAH",
       arrCity: "Houston, TX",
-      arrTime: "Sun, Mar 21 @ 8:50 AM CST",
-      arrIso: "2027-03-21T08:50:00-05:00",
-      duration: "1h 50m",
-      flightAwareUrl: "https://www.flightaware.com/live/flight/UAL5240",
+      arrTime: "Sun, Mar 21 @ 8:44 AM CDT",
+      arrIso: "2027-03-21T08:44:00-05:00",
+      duration: "1h 44m",
+      flightAwareUrl: "https://www.flightaware.com/live/flight/UAL4458",
       notes: "Morning departure from Little Rock. Bags checked through to Tokyo."
     },
     {
       layover: true,
       city: "Houston (IAH)",
-      duration: "2h 20m layover",
+      duration: "2h 26m layover",
       notes: "Terminal transfer at IAH to International Terminal for ANA boarding."
     },
     {
-      flightNumber: "NH 113",
-      airline: "All Nippon Airways (ANA) / UA 7935",
-      aircraft: "Boeing 777-300ER",
+      flightNumber: "NH 113 / UA 7937",
+      airline: "All Nippon Airways (ANA) / UA 7937",
+      aircraft: "Boeing 787-9 Dreamliner",
       depCode: "IAH",
       depCity: "Houston, TX",
-      depTime: "Sun, Mar 21 @ 11:10 AM CST",
+      depTime: "Sun, Mar 21 @ 11:10 AM CDT",
       depIso: "2027-03-21T11:10:00-05:00",
       arrCode: "HND",
       arrCity: "Tokyo Haneda (Terminal 3)",
       arrTime: "Mon, Mar 22 @ 3:25 PM JST",
       arrIso: "2027-03-22T15:25:00+09:00",
-      duration: "13h 15m",
+      duration: "14h 15m",
       flightAwareUrl: "https://www.flightaware.com/live/flight/ANA113",
       notes: "Transpacific flight crossing International Date Line. Lands Tokyo Monday afternoon."
     }
   ],
   return: [
     {
-      flightNumber: "UA 882 / NH 114",
-      airline: "United Airlines (Code-share ANA)",
-      aircraft: "Boeing 777-200",
-      depCode: "HND",
-      depCity: "Tokyo Haneda (Terminal 3)",
-      depTime: "Wed, Mar 31 @ 5:15 PM JST",
-      depIso: "2027-03-31T17:15:00+09:00",
-      arrCode: "ORD",
-      arrCity: "Chicago O'Hare, IL",
-      arrTime: "Wed, Mar 31 @ 3:15 PM CDT",
-      arrIso: "2027-03-31T15:15:00-05:00",
-      duration: "12h 00m",
-      flightAwareUrl: "https://www.flightaware.com/live/flight/UAL882",
-      notes: "Flight home across the Pacific. Gains back hours due to time zone difference."
+      flightNumber: "UA 142",
+      airline: "United Airlines",
+      aircraft: "Boeing 787-9 Dreamliner",
+      depCode: "NRT",
+      depCity: "Tokyo Narita",
+      depTime: "Wed, Mar 31 @ 4:30 PM JST",
+      depIso: "2027-03-31T16:30:00+09:00",
+      arrCode: "DEN",
+      arrCity: "Denver, CO",
+      arrTime: "Wed, Mar 31 @ 12:05 PM MDT",
+      arrIso: "2027-03-31T12:05:00-06:00",
+      duration: "10h 35m",
+      flightAwareUrl: "https://www.flightaware.com/live/flight/UAL142",
+      notes: "Flight home across the Pacific (Seat 31A). Gains back hours due to time zone difference."
     },
     {
       layover: true,
-      city: "Chicago (ORD)",
-      duration: "4h 40m layover",
-      notes: "US Customs & Immigration clearance at ORD Terminal 5, then domestic gate transfer."
+      city: "Denver (DEN)",
+      duration: "1h 25m layover",
+      notes: "US Customs & Immigration clearance at DEN, then domestic gate transfer."
     },
     {
-      flightNumber: "UA 4542",
+      flightNumber: "UA 5760",
       airline: "United Airlines (SkyWest)",
-      aircraft: "Embraer 175",
-      depCode: "ORD",
-      depCity: "Chicago O'Hare, IL",
-      depTime: "Wed, Mar 31 @ 7:55 PM CDT",
-      depIso: "2027-03-31T19:55:00-05:00",
+      aircraft: "Embraer E175",
+      depCode: "DEN",
+      depCity: "Denver, CO",
+      depTime: "Wed, Mar 31 @ 1:30 PM MDT",
+      depIso: "2027-03-31T13:30:00-06:00",
       arrCode: "LIT",
       arrCity: "Little Rock, AR",
-      arrTime: "Wed, Mar 31 @ 9:54 PM CDT",
-      arrIso: "2027-03-31T21:54:00-05:00",
-      duration: "1h 59m",
-      flightAwareUrl: "https://www.flightaware.com/live/flight/SKW4542",
+      arrTime: "Wed, Mar 31 @ 4:42 PM CDT",
+      arrIso: "2027-03-31T16:42:00-05:00",
+      duration: "2h 12m",
+      flightAwareUrl: "https://www.flightaware.com/live/flight/SKW5760",
       notes: "Final connecting flight arriving safely home in Little Rock."
     }
   ]
@@ -250,7 +249,7 @@ const TRIP_SCHEDULE = {
     mapQuery: "Haneda Airport, Tokyo",
     statusSummary: "Josh is traveling! En route from Little Rock (LIT) to Houston (IAH) and crossing the Pacific on ANA NH113 to Tokyo.",
     mediumSummary: "Traveling LIT to Houston, then boarding ANA NH113 to Tokyo across the Pacific.",
-    todaysFocus: "13-hour flight across the Pacific Ocean. Landing in Tokyo tomorrow afternoon.",
+    todaysFocus: "14-hour flight across the Pacific Ocean. Landing in Tokyo tomorrow afternoon.",
     hotel: {
       name: "In Flight (ANA NH113)",
       address: "Transpacific Air Corridor",
@@ -389,10 +388,10 @@ const TRIP_SCHEDULE = {
   "2027-03-31": {
     city: "Osaka ➔ Tokyo ➔ USA",
     region: "Journey Home ✈",
-    mapQuery: "Haneda Airport, Tokyo",
-    statusSummary: "Josh is heading home today! Bullet train to Tokyo Haneda Airport, flight UA882 to Chicago (ORD), and connecting back home to Little Rock (LIT)!",
-    mediumSummary: "Nozomi to Haneda, flight UA882 to Chicago, and connecting back home!",
-    todaysFocus: "9 AM Nozomi to Tokyo, 5:15 PM ANA/United flight to Chicago, landing Little Rock at 9:54 PM tonight.",
+    mapQuery: "Narita International Airport, Tokyo",
+    statusSummary: "Josh is heading home today! 9:15 AM Nozomi to Shinagawa & Narita Express (N'EX) to NRT Terminal 1, flight UA142 to Denver (DEN), and connecting back home to Little Rock (LIT)!",
+    mediumSummary: "9:15 AM Nozomi to Shinagawa, N'EX to NRT, UA142 to Denver, and home!",
+    todaysFocus: "9:15 AM Nozomi to Shinagawa, N'EX to NRT, 4:30 PM UA142 to Denver, landing Little Rock at 4:42 PM CDT.",
     hotel: {
       name: "Home Sweet Home (USA)",
       address: "Little Rock, AR",
@@ -627,7 +626,7 @@ function extractAction() {
       for (let k of Object.keys(args.queryParameters)) {
         let kl = k.toLowerCase().trim();
         let vl = String(args.queryParameters[k]).toLowerCase().trim();
-        if (kl === "emergency" || vl === "emergency") return "emergency";
+        if (kl === "embassy" || vl === "embassy" || kl === "emergency" || vl === "emergency") return "embassy";
         if (kl === "hotel" || vl === "hotel") return "hotel";
         if (kl === "timeline" || vl === "timeline" || kl === "itinerary" || vl === "itinerary") return "timeline";
         if (kl === "flights" || vl === "flights") return "flights";
@@ -636,7 +635,7 @@ function extractAction() {
     // 2. Widget parameter (Configured in iOS Home Screen Edit Widget menu)
     if (args.widgetParameter && typeof args.widgetParameter === "string") {
       let wp = args.widgetParameter.toLowerCase().trim();
-      if (wp.includes("emerg")) return "emergency";
+      if (wp.includes("embas") || wp.includes("emerg")) return "embassy";
       if (wp.includes("hotel")) return "hotel";
       if (wp.includes("time") || wp.includes("itin")) return "timeline";
       if (wp.includes("flight")) return "flights";
@@ -644,7 +643,7 @@ function extractAction() {
     // 3. Raw URL deep-link array (Captures full URL string if queryParameters was omitted by iOS)
     if (args.urls && args.urls.length > 0) {
       let u = decodeURIComponent(String(args.urls[0])).toLowerCase();
-      if (u.includes("action=emergency") || u.includes("emergency")) return "emergency";
+      if (u.includes("action=embassy") || u.includes("embassy") || u.includes("action=emergency") || u.includes("emergency")) return "embassy";
       if (u.includes("action=hotel") || u.includes("hotel")) return "hotel";
       if (u.includes("action=timeline") || u.includes("timeline")) return "timeline";
       if (u.includes("action=flights") || u.includes("flights")) return "flights";
@@ -652,7 +651,7 @@ function extractAction() {
     // 4. Plain texts array
     if (args.plainTexts && args.plainTexts.length > 0) {
       let pt = String(args.plainTexts[0]).toLowerCase();
-      if (pt.includes("emerg")) return "emergency";
+      if (pt.includes("embas") || pt.includes("emerg")) return "embassy";
       if (pt.includes("hotel")) return "hotel";
       if (pt.includes("timeline")) return "timeline";
       if (pt.includes("flight")) return "flights";
@@ -671,9 +670,8 @@ if (config.runsInWidget) {
   let w = await makeWidget(family);
   Script.setWidget(w);
   Script.complete();
-} else if (action === "emergency") {
-  let info = await loadCurrentStatus();
-  await showEmergencySheet(info);
+} else if (action === "embassy" || action === "emergency") {
+  await showEmbassySheet();
   Script.complete();
 } else if (action === "hotel") {
   let info = await loadCurrentStatus();
@@ -692,13 +690,13 @@ if (config.runsInWidget) {
   // If run directly inside Scriptable app without an action (e.g. pressing Play in editor)
   let menu = new Alert();
   menu.title = "Where's Josh? • Japan Tracker";
-  menu.message = "Choose an option to preview:";
-  menu.addAction("🌐 Open Live Web Dashboard (GitHub Pages)");
-  menu.addAction("📅 View Full 10-Day Trip Itinerary");
-  menu.addAction("🏨 View Hotel Basecamp (Little Rock / Japan)");
-  menu.addAction("🚨 View Emergency & Insurance Hub");
-  menu.addAction("✈️ View Accurate Flights & Live Trackers");
-  menu.addAction("📱 Preview Medium Widget (Home Screen)");
+  menu.message = "What would you like to view?";
+  menu.addAction("🌐 Open Full Web Page");
+  menu.addAction("📅 Day-by-Day Japan Schedule");
+  menu.addAction("🏨 Current Hotel & Address");
+  menu.addAction("🇺🇸 U.S. Embassy Phone Number");
+  menu.addAction("✈️ Flights & Live Flight Status");
+  menu.addAction("📱 Preview Medium Widget");
   menu.addAction("📱 Preview Large Widget");
   menu.addCancelAction("Cancel");
   let res = await menu.presentAlert();
@@ -710,8 +708,7 @@ if (config.runsInWidget) {
     let info = await loadCurrentStatus();
     await showHotelSheet(info);
   } else if (res === 3) {
-    let info = await loadCurrentStatus();
-    await showEmergencySheet(info);
+    await showEmbassySheet();
   } else if (res === 4) {
     await showFlightsSheet();
   } else if (res === 5) {
@@ -753,9 +750,8 @@ async function makeWidget(family = "medium") {
   if (joshHour === 24) joshHour = 0;
   let joshTotalMinutes = joshHour * 60 + joshMin;
 
-  // Trip Dates
-  let departureDate = new Date("2027-03-21T07:00:00-05:00");
-  let returnDate = new Date("2027-03-31T21:54:00-05:00");
+  let departureDate = LIVE_TRIP_TIMES.departureDate;
+  let returnDate = LIVE_TRIP_TIMES.returnDate;
   let diffDays = Math.ceil((departureDate - now) / 86400000);
   let isPreTrip = now < departureDate;
   let isPostTrip = now > returnDate;
@@ -765,54 +761,54 @@ async function makeWidget(family = "medium") {
   if (info.isFlightDay) {
     contactStatus = {
       key: "flight",
-      badge: "✈️ SKY TRANSIT",
-      text: "Cruising at 35,000 ft • Flight Mode",
+      badge: "✈️ IN FLIGHT",
+      text: "In the air • Flight mode",
       color: "#60a5fa"
     };
   } else if (joshTotalMinutes >= 1215 || joshTotalMinutes < 300) {
     // 8:15 PM to 5:00 AM: SLEEP MODE (Josh's local time)
     contactStatus = {
       key: "sleep",
-      badge: "🛌 SLEEP MODE 💤",
-      text: isPreTrip ? ("Josh is fast asleep for the night • " + diffDays + "d to takeoff") : "Late night in Japan • Do not disturb",
+      badge: "🛌 SLEEPING",
+      text: isPreTrip ? ("Asleep at home • " + diffDays + " days until trip") : "Asleep in Japan (late night)",
       color: "#c084fc"
     };
   } else if (joshTotalMinutes >= 300 && joshTotalMinutes < 510) {
     // 5:00 AM to 8:30 AM: MORNING FUEL (Josh's local time)
     contactStatus = {
       key: "morning",
-      badge: "☕ MORNING FUEL",
-      text: isPreTrip ? ("Up early, coffee & prep • " + diffDays + "d to takeoff!") : "Waking up & breakfast • Good time to text",
+      badge: "☕ AWAKE EARLY",
+      text: isPreTrip ? ("Up early • " + diffDays + " days until trip") : "Morning in Japan • Good time to text",
       color: "#ffd166"
     };
   } else if (isPostTrip) {
     contactStatus = {
       key: "home",
       badge: "🏡 SAFELY HOME",
-      text: "Trip completed • Josh is back safely!",
+      text: "Back home safely in Arkansas!",
       color: "#38bdf8"
     };
   } else if (isPreTrip) {
     contactStatus = {
       key: "preparing",
-      badge: "🎒 PREPARING",
-      text: "Pre-trip prep • " + diffDays + " days to takeoff!",
+      badge: "🎒 AT HOME",
+      text: "At home in Little Rock • " + diffDays + " days left",
       color: "#ffd166"
     };
   } else if (joshTotalMinutes >= 1080 && joshTotalMinutes < 1215) {
     // 6:00 PM to 8:15 PM in Japan: Dinner & wind-down
     contactStatus = {
       key: "dining",
-      badge: "🍜 DINING & RAMEN",
-      text: "Active / Dinner & evening wind-down",
+      badge: "🍜 DINNERTIME",
+      text: "Evening & dinner in Japan",
       color: "#fb923c"
     };
   } else {
     // Daytime exploration in Japan
     contactStatus = {
       key: "explore",
-      badge: "🎒 QUESTING",
-      text: "Out & exploring Japan • Great time to text",
+      badge: "🎒 OUT & ABOUT",
+      text: "Awake in Japan • Good time to text",
       color: "#4ade80"
     };
   }
@@ -850,7 +846,7 @@ async function makeWidget(family = "medium") {
 
     left.addSpacer(7);
 
-    // 2. Pixel Josh Sprite & Status Badge (Tap to text Josh directly)
+    // 2. Pixel Josh Sprite & Status Badge
     let cBar = left.addStack();
     cBar.layoutHorizontally();
     cBar.backgroundColor = new Color("#04154f", 0.92);
@@ -858,7 +854,7 @@ async function makeWidget(family = "medium") {
     cBar.borderWidth = 1.5;
     cBar.borderColor = new Color(contactStatus.color, 0.8);
     cBar.setPadding(6, 8, 6, 8);
-    cBar.url = "sms:";
+    cBar.url = getActionUrl("timeline");
 
     cBar.centerAlignContent();
     let avatar = cBar.addImage(spriteImg);
@@ -876,20 +872,16 @@ async function makeWidget(family = "medium") {
     cBadge.lineLimit = 1;
     cBadge.minimumScaleFactor = 0.8;
 
-    let cNoteText = contactStatus.key === "sleep" ? (isPreTrip ? "Sleeping (wake 5 AM)" : "Sleeping in JST") :
-      contactStatus.key === "morning" ? (isPreTrip ? "Up early • " + diffDays + "d to go" : "Morning in Japan") :
-      isPreTrip ? (diffDays + "d to takeoff") :
-      (contactStatus.key === "dining" ? "Dinner in Tokyo" : "Active in Tokyo");
+    let cNoteText = contactStatus.key === "sleep" ? (isPreTrip ? "Asleep (wakes 5 AM)" : "Late night in Japan") :
+      contactStatus.key === "morning" ? (isPreTrip ? "Awake • " + diffDays + "d left" : "Morning in Japan") :
+      contactStatus.key === "flight" ? "In the air" :
+      isPreTrip ? (diffDays + " days until trip") :
+      (contactStatus.key === "dining" ? "Evening in Japan" : "Awake in Japan");
     let cNote = cInfo.addText(cNoteText);
     cNote.font = Font.mediumSystemFont(8);
     cNote.textColor = new Color("#dce8ff");
     cNote.lineLimit = 1;
     cNote.minimumScaleFactor = 0.8;
-
-    cBar.addSpacer();
-
-    let cIcon = cBar.addText("💬");
-    cIcon.font = Font.systemFont(9);
 
     left.addSpacer(7);
 
@@ -948,22 +940,22 @@ async function makeWidget(family = "medium") {
     let fHeader = fCard.addStack();
     fHeader.layoutHorizontally();
     fHeader.url = getActionUrl("timeline");
-    let fHeadTxt = fHeader.addText("📍 STATUS & ITINERARY");
-    fHeadTxt.font = Font.heavySystemFont(8);
+    let fHeadTxt = fHeader.addText("📍 TODAY'S PLAN");
+    fHeadTxt.font = Font.heavySystemFont(8.5);
     fHeadTxt.textColor = new Color("#67e8f9");
     fHeadTxt.url = getActionUrl("timeline");
 
     fHeader.addSpacer();
 
-    let fTap = fHeader.addText("Tour ↗");
-    fTap.font = Font.boldSystemFont(8);
+    let fTap = fHeader.addText("All Days ↗");
+    fTap.font = Font.boldSystemFont(8.5);
     fTap.textColor = new Color("#ffe066");
     fTap.url = getActionUrl("timeline");
 
     fCard.addSpacer(3);
 
     let fBlurb = fCard.addText(info.mediumSummary || info.statusSummary);
-    fBlurb.font = Font.mediumSystemFont(9.5);
+    fBlurb.font = Font.mediumSystemFont(10);
     fBlurb.textColor = Color.white();
     fBlurb.lineLimit = 3;
     fBlurb.minimumScaleFactor = 0.8;
@@ -989,13 +981,13 @@ async function makeWidget(family = "medium") {
     hInfo.layoutVertically();
     hInfo.url = getActionUrl("hotel");
 
-    let hLabel = hInfo.addText(isHome ? "HOME BASECAMP" : "HOTEL BASECAMP");
-    hLabel.font = Font.heavySystemFont(7);
+    let hLabel = hInfo.addText(isHome ? "AT HOME IN" : "CURRENT HOTEL");
+    hLabel.font = Font.heavySystemFont(7.5);
     hLabel.textColor = new Color("#ffe066");
     hLabel.url = getActionUrl("hotel");
 
     let hName = hInfo.addText(info.hotel.name);
-    hName.font = Font.boldSystemFont(8.5);
+    hName.font = Font.boldSystemFont(9);
     hName.textColor = Color.white();
     hName.lineLimit = 1;
     hName.minimumScaleFactor = 0.75;
@@ -1017,28 +1009,28 @@ async function makeWidget(family = "medium") {
 
     right.addSpacer(7);
 
-    // 3. Quick Action Buttons Row (Streamlined: Emergency Hub & Flight Tracker)
+    // 3. Quick Action Buttons Row (Streamlined: U.S. Embassy & Flight Tracker)
     let bRow = right.addStack();
     bRow.layoutHorizontally();
 
-    // 3a. Emergency Hub (Opens Emergency Info Sheet)
-    let btnEmerg = bRow.addStack();
-    btnEmerg.layoutHorizontally();
-    btnEmerg.centerAlignContent();
-    btnEmerg.backgroundColor = new Color("#4d0a16");
-    btnEmerg.borderColor = new Color("#ff8a95", 0.85);
-    btnEmerg.borderWidth = 1.5;
-    btnEmerg.cornerRadius = 5;
-    btnEmerg.setPadding(5, 5, 5, 5);
-    btnEmerg.url = getActionUrl("emergency");
-    btnEmerg.addSpacer();
-    let mEmergTxt = btnEmerg.addText("🚨 Emergency");
-    mEmergTxt.font = Font.boldSystemFont(8);
-    mEmergTxt.textColor = new Color("#ff99a2");
-    mEmergTxt.lineLimit = 1;
-    mEmergTxt.minimumScaleFactor = 0.65;
-    mEmergTxt.url = getActionUrl("emergency");
-    btnEmerg.addSpacer();
+    // 3a. U.S. Embassy Contact (Opens Embassy Info Sheet)
+    let btnEmbassy = bRow.addStack();
+    btnEmbassy.layoutHorizontally();
+    btnEmbassy.centerAlignContent();
+    btnEmbassy.backgroundColor = new Color("#003e9e");
+    btnEmbassy.borderColor = new Color("#d6e4ff", 0.8);
+    btnEmbassy.borderWidth = 1.5;
+    btnEmbassy.cornerRadius = 5;
+    btnEmbassy.setPadding(5, 5, 5, 5);
+    btnEmbassy.url = getActionUrl("embassy");
+    btnEmbassy.addSpacer();
+    let mEmbassyTxt = btnEmbassy.addText("🇺🇸 Embassy");
+    mEmbassyTxt.font = Font.boldSystemFont(8);
+    mEmbassyTxt.textColor = new Color("#dce8ff");
+    mEmbassyTxt.lineLimit = 1;
+    mEmbassyTxt.minimumScaleFactor = 0.65;
+    mEmbassyTxt.url = getActionUrl("embassy");
+    btnEmbassy.addSpacer();
 
     bRow.addSpacer(6);
 
@@ -1089,18 +1081,18 @@ async function makeWidget(family = "medium") {
   hRight.layoutVertically();
 
   let clockTxt = hRight.addText(joshZone.label + ": " + joshTime);
-  clockTxt.font = Font.boldSystemFont(11);
+  clockTxt.font = Font.boldSystemFont(11.5);
   clockTxt.textColor = new Color("#ffe066");
   clockTxt.rightAlignText();
 
   let homeClock = hRight.addText("YOUR TIME: " + localTime);
-  homeClock.font = Font.mediumSystemFont(9);
+  homeClock.font = Font.mediumSystemFont(10);
   homeClock.textColor = new Color("#dce8ff");
   homeClock.rightAlignText();
 
   w.addSpacer(7);
 
-  // Row 2: Retro 8-Bit Pixel Josh Contact Status Bar (Tap to text Josh directly)
+  // Row 2: Retro 8-Bit Pixel Josh Status Bar
   let cBar = w.addStack();
   cBar.layoutHorizontally();
   cBar.backgroundColor = new Color("#04154f", 0.92);
@@ -1108,10 +1100,10 @@ async function makeWidget(family = "medium") {
   cBar.borderWidth = 1.5;
   cBar.borderColor = new Color(contactStatus.color, 0.8);
   cBar.setPadding(6, 8, 6, 8);
-  cBar.url = "sms:";
+  cBar.url = getActionUrl("timeline");
 
   let avatar = cBar.addImage(spriteImg);
-  avatar.imageSize = new Size(24, 24);
+  avatar.imageSize = new Size(28, 28);
   avatar.cornerRadius = 4;
 
   cBar.addSpacer(8);
@@ -1120,25 +1112,13 @@ async function makeWidget(family = "medium") {
   cInfo.layoutVertically();
 
   let cBadge = cInfo.addText(contactStatus.badge);
-  cBadge.font = Font.heavySystemFont(10);
+  cBadge.font = Font.heavySystemFont(10.5);
   cBadge.textColor = new Color(contactStatus.color);
 
   let cNote = cInfo.addText(contactStatus.text);
-  cNote.font = Font.mediumSystemFont(8.5);
+  cNote.font = Font.mediumSystemFont(9.5);
   cNote.textColor = new Color("#dce8ff");
   cNote.lineLimit = 1;
-
-  cBar.addSpacer();
-
-  let cBtn = cBar.addStack();
-  cBtn.backgroundColor = new Color("#003e9e");
-  cBtn.borderWidth = 1;
-  cBtn.borderColor = new Color("#d6e4ff", 0.7);
-  cBtn.cornerRadius = 4;
-  cBtn.setPadding(3, 7, 3, 7);
-  let cBtnTxt = cBtn.addText("💬 Text");
-  cBtnTxt.font = Font.boldSystemFont(8.5);
-  cBtnTxt.textColor = new Color("#67e8f9");
 
   w.addSpacer(8);
 
@@ -1156,23 +1136,23 @@ async function makeWidget(family = "medium") {
   fHeader.layoutHorizontally();
   fHeader.url = getActionUrl("timeline");
   let fIcon = fHeader.addText("📍 ");
-  fIcon.font = Font.boldSystemFont(10);
-  let fHeadTxt = fHeader.addText("CURRENT STATUS & ITINERARY");
-  fHeadTxt.font = Font.heavySystemFont(8);
+  fIcon.font = Font.boldSystemFont(10.5);
+  let fHeadTxt = fHeader.addText("WHAT HE'S DOING TODAY");
+  fHeadTxt.font = Font.heavySystemFont(9);
   fHeadTxt.textColor = new Color("#67e8f9");
   fHeadTxt.url = getActionUrl("timeline");
 
   fHeader.addSpacer();
 
-  let fTap = fHeader.addText("Full Tour ↗");
-  fTap.font = Font.boldSystemFont(8);
+  let fTap = fHeader.addText("All Days ↗");
+  fTap.font = Font.boldSystemFont(9);
   fTap.textColor = new Color("#ffe066");
   fTap.url = getActionUrl("timeline");
 
-  fCard.addSpacer(3);
+  fCard.addSpacer(4);
 
   let fBlurb = fCard.addText(info.statusSummary);
-  fBlurb.font = Font.mediumSystemFont(10.5);
+  fBlurb.font = Font.mediumSystemFont(11);
   fBlurb.textColor = Color.white();
   fBlurb.lineLimit = 4;
   fBlurb.minimumScaleFactor = 0.85;
@@ -1180,7 +1160,7 @@ async function makeWidget(family = "medium") {
 
   w.addSpacer(8);
 
-  // Row 4: Hotel Basecamp Quick Pill (Tap opens Hotel Card)
+  // Row 4: Hotel Quick Pill (Tap opens Hotel Card)
   let isHomeLrg = (info.hotel.phone === "N/A" || info.hotel.name.includes("Little Rock"));
   let hBox = w.addStack();
   hBox.layoutHorizontally();
@@ -1188,44 +1168,44 @@ async function makeWidget(family = "medium") {
   hBox.cornerRadius = 5;
   hBox.borderWidth = 1.5;
   hBox.borderColor = new Color("#ffe066", 0.65);
-  hBox.setPadding(6, 10, 6, 10);
+  hBox.setPadding(7, 10, 7, 10);
   hBox.url = getActionUrl("hotel");
 
   let hIcon = hBox.addText(isHomeLrg ? "🏡 " : "🏨 ");
-  hIcon.font = Font.systemFont(10);
+  hIcon.font = Font.systemFont(11);
 
-  let hName = hBox.addText(isHomeLrg ? "Home Base: Little Rock, AR" : info.hotel.name);
-  hName.font = Font.boldSystemFont(10);
+  let hName = hBox.addText(isHomeLrg ? "At Home: Little Rock, AR" : info.hotel.name);
+  hName.font = Font.boldSystemFont(11);
   hName.textColor = Color.white();
   hName.lineLimit = 1;
   hName.url = getActionUrl("hotel");
 
   hBox.addSpacer();
 
-  let hPhone = hBox.addText(isHomeLrg ? "Base Info ↗" : "View Hotel ↗");
-  hPhone.font = Font.semiboldSystemFont(9);
+  let hPhone = hBox.addText(isHomeLrg ? "Hotel Info ↗" : "View Hotel ↗");
+  hPhone.font = Font.semiboldSystemFont(10);
   hPhone.textColor = new Color("#ffe066");
   hPhone.url = getActionUrl("hotel");
 
   w.addSpacer(9);
 
-  // Row 5: Action Buttons for Friends & Family (Streamlined: Emergency Hub & Flight Tracker)
+  // Row 5: Action Buttons for Family (U.S. Embassy & Live Flight Status)
   let bRow = w.addStack();
   bRow.layoutHorizontally();
 
-  // 1. Direct Emergency Information Page
-  let btnEmerg = bRow.addStack();
-  btnEmerg.backgroundColor = new Color("#4d0a16");
-  btnEmerg.borderColor = new Color("#ff8a95", 0.85);
-  btnEmerg.borderWidth = 1.5;
-  btnEmerg.cornerRadius = 5;
-  btnEmerg.setPadding(6, 12, 6, 12);
-  btnEmerg.url = getActionUrl("emergency");
+  // 1. U.S. Embassy Contact Page
+  let btnEmbassy = bRow.addStack();
+  btnEmbassy.backgroundColor = new Color("#003e9e");
+  btnEmbassy.borderColor = new Color("#d6e4ff", 0.82);
+  btnEmbassy.borderWidth = 1.5;
+  btnEmbassy.cornerRadius = 5;
+  btnEmbassy.setPadding(7, 12, 7, 12);
+  btnEmbassy.url = getActionUrl("embassy");
 
-  let mEmergTxt = btnEmerg.addText("🚨 Emergency & Safety Hub");
-  mEmergTxt.font = Font.boldSystemFont(9.5);
-  mEmergTxt.textColor = new Color("#ff99a2");
-  mEmergTxt.url = getActionUrl("emergency");
+  let mEmbassyTxt = btnEmbassy.addText("🇺🇸 U.S. Embassy");
+  mEmbassyTxt.font = Font.boldSystemFont(10.5);
+  mEmbassyTxt.textColor = new Color("#dce8ff");
+  mEmbassyTxt.url = getActionUrl("embassy");
 
   bRow.addSpacer();
 
@@ -1236,11 +1216,11 @@ async function makeWidget(family = "medium") {
   btnFlights.borderWidth = 1.5;
   btnFlights.borderColor = new Color("#d6e4ff", 0.82);
   btnFlights.cornerRadius = 5;
-  btnFlights.setPadding(6, 12, 6, 12);
+  btnFlights.setPadding(7, 12, 7, 12);
   btnFlights.url = getFlightUrl(now);
-  let flightBtnLabel = "✈️ Flight Tracker";
+  let flightBtnLabel = "✈️ Check Flights";
   let mFlightTxt = btnFlights.addText(flightBtnLabel);
-  mFlightTxt.font = Font.boldSystemFont(9.5);
+  mFlightTxt.font = Font.boldSystemFont(10.5);
   mFlightTxt.textColor = new Color("#67e8f9");
   mFlightTxt.url = getFlightUrl(now);
 
@@ -1248,38 +1228,183 @@ async function makeWidget(family = "medium") {
 }
 
 // -------------------------------------------------------------
-// DYNAMIC GOOGLE DOC ITINERARY PARSER
-// Scans day-to-day headings & activities from live Google Doc feed
+// DYNAMIC GOOGLE DOC PARSERS (Flights + Itinerary)
 // -------------------------------------------------------------
-function parseDocItinerary(text) {
-  if (!text) return null;
-  const days = {};
+const AIRPORT_META = {
+  LIT: { city: "Little Rock, AR", tz: "-05:00", tzLabel: "CDT" },
+  IAH: { city: "Houston, TX", tz: "-05:00", tzLabel: "CDT" },
+  ORD: { city: "Chicago O'Hare, IL", tz: "-05:00", tzLabel: "CDT" },
+  DFW: { city: "Dallas, TX", tz: "-05:00", tzLabel: "CDT" },
+  DEN: { city: "Denver, CO", tz: "-06:00", tzLabel: "MDT" },
+  LAX: { city: "Los Angeles, CA", tz: "-07:00", tzLabel: "PDT" },
+  SFO: { city: "San Francisco, CA", tz: "-07:00", tzLabel: "PDT" },
+  SEA: { city: "Seattle, WA", tz: "-07:00", tzLabel: "PDT" },
+  HND: { city: "Tokyo Haneda (Terminal 3)", tz: "+09:00", tzLabel: "JST" },
+  NRT: { city: "Tokyo Narita", tz: "+09:00", tzLabel: "JST" },
+  KIX: { city: "Osaka Kansai", tz: "+09:00", tzLabel: "JST" }
+};
 
+function to24hIso(dateStr, timeStr, tzOffset) {
+  let m = String(timeStr || "").match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+  if (!m) return null;
+  let h = parseInt(m[1], 10);
+  let min = m[2];
+  let ap = m[3].toUpperCase();
+  if (ap === "PM" && h < 12) h += 12;
+  if (ap === "AM" && h === 12) h = 0;
+  return `${dateStr}T${String(h).padStart(2, "0")}:${min}:00${tzOffset}`;
+}
+
+function buildFlightAwareUrl(flightLabel, rawMeta) {
+  let nh = (flightLabel + " " + rawMeta).match(/\bNH\s*(\d+)/i);
+  if (nh) return `https://www.flightaware.com/live/flight/ANA${nh[1]}`;
+  let ua = (flightLabel + " " + rawMeta).match(/\bUA\s*(\d+)/i);
+  if (ua) {
+    if (/skywest/i.test(rawMeta)) return `https://www.flightaware.com/live/flight/SKW${ua[1]}`;
+    return `https://www.flightaware.com/live/flight/UAL${ua[1]}`;
+  }
+  return "https://www.flightaware.com/";
+}
+
+function computeFlightDuration(depIso, arrIso) {
+  if (!depIso || !arrIso) return "";
+  let ms = new Date(arrIso).getTime() - new Date(depIso).getTime();
+  if (isNaN(ms) || ms <= 0) return "";
+  let totalMin = Math.round(ms / 60000);
+  return `${Math.floor(totalMin / 60)}h ${String(totalMin % 60).padStart(2, "0")}m`;
+}
+
+function parseFlightHubFromDoc(rawTxt) {
+  if (!rawTxt || typeof rawTxt !== "string") return null;
+  let txt = rawTxt.replace(/\\([->])/g, "$1").replace(/\*\*/g, "");
+  let secMatch = txt.search(/2\.\s*Flight\s*&/i);
+  if (secMatch === -1) return null;
+  let rest = txt.substring(secMatch);
+  let nextSec = rest.search(/\n\s*3\.\s*Master/i);
+  let section = nextSec !== -1 ? rest.substring(0, nextSec) : rest;
+
+  let confMatch = section.match(/Flight\s+Confirmation[^:]*:\s*([^\n]+)/i);
+  let confirmation = confMatch ? confMatch[1].trim() : "";
+  let unitedConfMatch = confirmation.match(/United:\s*([A-Z0-9]{5,8})/i);
+  let unitedConf = unitedConfMatch ? unitedConfMatch[1] : "";
+
+  let etMatch = section.match(/eTicket(?:\s+Number)?[:\s]+([0-9]{10,15})/i);
+  let eTicket = etMatch ? etMatch[1] : "";
+
+  function parseLegBlock(blockTxt, baseDateStr) {
+    let items = [];
+    let lines = blockTxt.split("\n").map(l => l.replace(/^[*\-•\s]+/, "").trim()).filter(Boolean);
+    for (let line of lines) {
+      let fm = line.match(/^(\d{1,2}:\d{2}\s*[AP]M)\s+([A-Z]{3})\s*(?:->|➔|to)\s*(\d{1,2}:\d{2}\s*[AP]M)\s+([A-Z]{3})(?:\s+on\s+([A-Za-z]+\s+\d{1,2}))?\s*\(([^)]+)\)(.*)$/i);
+      if (fm) {
+        let depTime = fm[1].replace(/\s+/, " ").toUpperCase();
+        let depCode = fm[2].toUpperCase();
+        let arrTime = fm[3].replace(/\s+/, " ").toUpperCase();
+        let arrCode = fm[4].toUpperCase();
+        let arrDateNote = fm[5] ? fm[5].trim() : "";
+        let meta = fm[6].trim();
+        let trailing = fm[7] || "";
+
+        let metaParts = meta.split(";").map(s => s.trim());
+        let carrierPart = metaParts[0] || "";
+        let seatPart = metaParts.find(s => /seat/i.test(s)) || "";
+        let flightMatches = carrierPart.match(/(?:United\s+UA\d+|ANA\s+NH\d+|UA\s*\d+|NH\s*\d+)/gi) || [];
+        let flightNumber = flightMatches.length > 0
+          ? flightMatches.map(f => f.replace(/^United\s+/i, "").replace(/^ANA\s+/i, "ANA ").replace(/^(UA|NH)(\d+)/i, "$1 $2")).join(" / ")
+          : carrierPart.split(",")[0].trim();
+
+        let depMeta = AIRPORT_META[depCode] || { city: depCode, tz: "-05:00", tzLabel: "" };
+        let arrMeta = AIRPORT_META[arrCode] || { city: arrCode, tz: "+09:00", tzLabel: "" };
+        let arrDateStr = baseDateStr;
+        if (/Mar\s*22/i.test(arrDateNote)) arrDateStr = "2027-03-22";
+
+        let depIso = to24hIso(baseDateStr, depTime, depMeta.tz);
+        let arrIso = to24hIso(arrDateStr, arrTime, arrMeta.tz);
+        let duration = computeFlightDuration(depIso, arrIso);
+        let dayLabel = baseDateStr === "2027-03-21" ? "Sun, Mar 21" : "Wed, Mar 31";
+        let arrLabel = (arrDateNote ? arrDateNote : dayLabel) + " @ " + arrTime + (arrMeta.tzLabel ? " " + arrMeta.tzLabel : "");
+
+        items.push({
+          flightNumber,
+          airline: carrierPart,
+          aircraft: (metaParts[1] || carrierPart.replace(/^[^,]+,\s*/, "")).trim(),
+          depCode,
+          depCity: depMeta.city,
+          depTime: `${dayLabel} @ ${depTime}${depMeta.tzLabel ? " " + depMeta.tzLabel : ""}`,
+          depIso,
+          arrCode,
+          arrCity: arrMeta.city,
+          arrTime: arrLabel,
+          arrIso,
+          duration,
+          flightAwareUrl: buildFlightAwareUrl(flightNumber, meta),
+          notes: seatPart ? `${seatPart}. Synced live from Master Travel Document.` : "Synced live from Master Travel Document."
+        });
+
+        let inlineLay = trailing.match(/(\d+h\s*\d+m)\s*layover/i);
+        if (inlineLay) {
+          items.push({
+            layover: true,
+            city: `${arrMeta.city} (${arrCode})`,
+            duration: `${inlineLay[1]} layover`,
+            notes: `Terminal connection at ${arrCode}.`
+          });
+        }
+        continue;
+      }
+
+      let lm = line.match(/^(\d+h\s*\d+m)\s+layover\s+(?:at|in)\s+(.+)/i);
+      if (lm) {
+        items.push({
+          layover: true,
+          city: lm[2].trim(),
+          duration: `${lm[1].trim()} layover`,
+          notes: `Terminal connection at ${lm[2].trim()}.`
+        });
+      }
+    }
+    return items;
+  }
+
+  let depIdx = section.search(/Departure\s+Flight/i);
+  let retIdx = section.search(/Return\s+Flight/i);
+  let outbound = depIdx !== -1 ? parseLegBlock(section.substring(depIdx, retIdx !== -1 ? retIdx : section.length), "2027-03-21") : [];
+  let ret = retIdx !== -1 ? parseLegBlock(section.substring(retIdx), "2027-03-31") : [];
+  if (outbound.length === 0 && ret.length === 0) return null;
+  return { confirmation, unitedConf, eTicket, outbound, return: ret };
+}
+
+function parseDocItinerary(rawText) {
+  if (!rawText) return null;
+  let text = rawText.replace(/\\([->])/g, "$1").replace(/\*\*/g, "");
+  let sec3Start = text.search(/3\.\s*Master\s+Daily\s+Itinerary/i);
+  let sec4Start = text.search(/\n\s*4\.\s*Packing/i);
+  let itinSection = sec3Start !== -1
+    ? text.substring(sec3Start, sec4Start !== -1 && sec4Start > sec3Start ? sec4Start : text.length)
+    : text;
+
+  const days = {};
   const dateConfigs = [
-    { key: "2027-03-21", regex: /Sun,\s*Mar\s*21\s*\((.*?)\):?/i, city: "Tokyo" },
-    { key: "2027-03-22", regex: /Mon,\s*Mar\s*22\s*\((.*?)\):?/i, city: "Tokyo" },
-    { key: "2027-03-23", regex: /Tue,\s*Mar\s*23\s*\((.*?)\):?/i, city: "Tokyo" },
-    { key: "2027-03-24", regex: /Wed,\s*Mar\s*24\s*\((.*?)\):?/i, city: "Tokyo" },
-    { key: "2027-03-25", regex: /Thu,\s*Mar\s*25\s*\((.*?)\):?/i, city: "Tokyo" },
-    { key: "2027-03-26", regex: /Fri,\s*Mar\s*26\s*\((.*?)\):?/i, city: "Kyoto" },
-    { key: "2027-03-27", regex: /Sat,\s*Mar\s*27\s*\((.*?)\):?/i, city: "Kyoto" },
-    { key: "2027-03-28", regex: /Sun,\s*Mar\s*28\s*\((.*?)\):?/i, city: "Osaka" },
-    { key: "2027-03-29", regex: /Mon,\s*Mar\s*29\s*\((.*?)\):?/i, city: "Osaka" },
-    { key: "2027-03-30", regex: /Tue,\s*Mar\s*30\s*\((.*?)\):?/i, city: "Osaka" },
-    { key: "2027-03-31", regex: /Wed,\s*Mar\s*31\s*\((.*?)\):?/i, city: "Tokyo / Transit" }
+    { key: "2027-03-21", regex: /^(?:Sun,\s*)?Mar(?:ch)?\s*21\s*\((.*?)\):?/i, city: "Tokyo" },
+    { key: "2027-03-22", regex: /^(?:Mon,\s*)?Mar(?:ch)?\s*22\s*\((.*?)\):?/i, city: "Tokyo" },
+    { key: "2027-03-23", regex: /^(?:Tue,\s*)?Mar(?:ch)?\s*23\s*\((.*?)\):?/i, city: "Tokyo" },
+    { key: "2027-03-24", regex: /^(?:Wed,\s*)?Mar(?:ch)?\s*24\s*\((.*?)\):?/i, city: "Tokyo" },
+    { key: "2027-03-25", regex: /^(?:Thu,\s*)?Mar(?:ch)?\s*25\s*\((.*?)\):?/i, city: "Tokyo" },
+    { key: "2027-03-26", regex: /^(?:Fri,\s*)?Mar(?:ch)?\s*26\s*\((.*?)\):?/i, city: "Kyoto" },
+    { key: "2027-03-27", regex: /^(?:Sat,\s*)?Mar(?:ch)?\s*27\s*\((.*?)\):?/i, city: "Kyoto" },
+    { key: "2027-03-28", regex: /^(?:Sun,\s*)?Mar(?:ch)?\s*28\s*\((.*?)\):?/i, city: "Osaka" },
+    { key: "2027-03-29", regex: /^(?:Mon,\s*)?Mar(?:ch)?\s*29\s*\((.*?)\):?/i, city: "Osaka" },
+    { key: "2027-03-30", regex: /^(?:Tue,\s*)?Mar(?:ch)?\s*30\s*\((.*?)\):?/i, city: "Osaka" },
+    { key: "2027-03-31", regex: /^(?:Wed,\s*)?Mar(?:ch)?\s*31\s*\((.*?)\):?/i, city: "Tokyo / Transit" }
   ];
 
-  const lines = text.split('\n').map(l => l.trim());
+  const lines = itinSection.split('\n').map(l => l.trim());
 
   dateConfigs.forEach((cfg) => {
     let startIdx = -1;
     let headingTitle = "";
     for (let i = 0; i < lines.length; i++) {
       let m = lines[i].match(cfg.regex);
-      if (!m) {
-        let fallbackRegex = new RegExp(`Mar(?:ch)?\\s*${cfg.key.split('-')[2]}\\s*\\((.*?)\\):?`, 'i');
-        m = lines[i].match(fallbackRegex);
-      }
       if (m) {
         startIdx = i;
         headingTitle = m[1].trim();
@@ -1290,7 +1415,7 @@ function parseDocItinerary(text) {
     if (startIdx !== -1) {
       let endIdx = lines.length;
       for (let j = startIdx + 1; j < lines.length; j++) {
-        let isNextDay = dateConfigs.some(d => d.regex.test(lines[j]) || new RegExp(`Mar(?:ch)?\\s*${d.key.split('-')[2]}\\s*\\(`, 'i').test(lines[j]));
+        let isNextDay = dateConfigs.some(d => d.regex.test(lines[j]));
         let isNextSection = /^\d+\.\s+[A-Z]/.test(lines[j]);
         if (isNextDay || isNextSection) {
           endIdx = j;
@@ -1301,11 +1426,11 @@ function parseDocItinerary(text) {
       let bodyLines = [];
       let hotelFound = "";
       for (let k = startIdx + 1; k < endIdx; k++) {
-        let line = lines[k];
+        let line = lines[k].replace(/^[*\-•]+\s*/, "").trim();
         if (!line) continue;
         if (/^Overnight:\s*(.+)/i.test(line)) {
           let hMatch = line.match(/^Overnight:\s*([^,(]+)/i);
-          if (hMatch) hotelFound = hMatch[1].trim();
+          if (hMatch) hotelFound = hMatch[1].replace(/\.$/, "").trim();
         } else {
           bodyLines.push(line);
         }
@@ -1337,6 +1462,7 @@ async function loadCurrentStatus() {
   let liveDocText = "";
   let fm = null;
   let cacheFile = "";
+  let cacheFresh = false;
   try {
     fm = FileManager.local();
     cacheFile = fm.joinPath(fm.documentsDirectory(), "JapanTrackerFeedCache.json");
@@ -1344,15 +1470,14 @@ async function loadCurrentStatus() {
       let cached = JSON.parse(fm.readString(cacheFile));
       if (cached && cached.text) {
         liveDocText = cached.text;
-        // If cache is fresh (< 10 minutes old), skip network call completely
         if (Date.now() - (cached.timestamp || 0) < 10 * 60 * 1000) {
-          req = null;
+          cacheFresh = true;
         }
       }
     }
   } catch(e) {}
 
-  if (typeof DYNAMIC_FEED_URL !== "undefined" && DYNAMIC_FEED_URL && (!liveDocText || (fm && cacheFile && Date.now() - (JSON.parse(fm.readString(cacheFile) || "{}").timestamp || 0) >= 10 * 60 * 1000))) {
+  if (typeof DYNAMIC_FEED_URL !== "undefined" && DYNAMIC_FEED_URL && (!liveDocText || !cacheFresh)) {
     try {
       let req = new Request(DYNAMIC_FEED_URL);
       req.timeoutInterval = 4;
@@ -1366,8 +1491,45 @@ async function loadCurrentStatus() {
     } catch(e) {}
   }
 
-  let departureDate = new Date("2027-03-21T07:00:00-05:00");
-  let returnDate = new Date("2027-03-31T21:54:00-05:00");
+  // 1b. Sync Live Flights & Trip Times from Section 2
+  if (liveDocText) {
+    try {
+      let hub = parseFlightHubFromDoc(liveDocText);
+      if (hub) {
+        if (hub.unitedConf) FLIGHT_RESERVATION.confirmation = hub.unitedConf;
+        if (hub.eTicket) FLIGHT_RESERVATION.eTicket = hub.eTicket;
+        if (hub.outbound.length > 0) FLIGHT_RESERVATION.outbound = hub.outbound;
+        if (hub.return.length > 0) FLIGHT_RESERVATION.return = hub.return;
+
+        let outFlights = FLIGHT_RESERVATION.outbound.filter(x => !x.layover);
+        let retFlights = FLIGHT_RESERVATION.return.filter(x => !x.layover);
+        if (outFlights.length > 0 && outFlights[0].depIso) {
+          LIVE_TRIP_TIMES.departureDate = new Date(outFlights[0].depIso);
+        }
+        let transpacOut = outFlights[outFlights.length - 1];
+        if (transpacOut && transpacOut.depIso) {
+          LIVE_TRIP_TIMES.outboundDepMs = new Date(transpacOut.depIso).getTime();
+          LIVE_TRIP_TIMES.outboundMidMs = LIVE_TRIP_TIMES.outboundDepMs + 7 * 3600 * 1000;
+        }
+        if (transpacOut && transpacOut.arrIso) {
+          LIVE_TRIP_TIMES.japanArrivalMs = new Date(transpacOut.arrIso).getTime();
+        }
+        if (retFlights.length > 0 && retFlights[0].depIso) {
+          LIVE_TRIP_TIMES.returnDepMs = new Date(retFlights[0].depIso).getTime();
+        }
+        if (retFlights.length > 0 && retFlights[0].arrIso) {
+          LIVE_TRIP_TIMES.returnMidMs = new Date(retFlights[0].arrIso).getTime();
+        }
+        let finalRet = retFlights[retFlights.length - 1];
+        if (finalRet && finalRet.arrIso) {
+          LIVE_TRIP_TIMES.returnDate = new Date(finalRet.arrIso);
+        }
+      }
+    } catch(e) {}
+  }
+
+  let departureDate = LIVE_TRIP_TIMES.departureDate;
+  let returnDate = LIVE_TRIP_TIMES.returnDate;
   let diffDays = Math.ceil((departureDate - now) / 86400000);
 
   // Dynamic Arrival Hotel parsing if changed in live doc
@@ -1419,12 +1581,19 @@ async function loadCurrentStatus() {
                   addressJa: "京都府京都市中京区上中島町509",
                   phone: "+81 75-708-5757"
                 };
-              } else if (pDay.hotelName.includes("voco")) {
+              } else if (pDay.hotelName.toLowerCase().includes("voco")) {
                 TRIP_SCHEDULE[dateStr].hotel = {
                   name: "voco Osaka Central",
                   address: "1-7-1 Kyomachibori, Nishi Ward, Osaka 550-0003",
                   addressJa: "大阪府大阪市西区京町堀1-7-1",
                   phone: "+81 6-6445-1100"
+                };
+              } else if (!TRIP_SCHEDULE[dateStr].hotel.name.toLowerCase().includes(pDay.hotelName.toLowerCase())) {
+                TRIP_SCHEDULE[dateStr].hotel = {
+                  name: pDay.hotelName,
+                  address: "Updated in Master Travel Document",
+                  addressJa: "",
+                  phone: "N/A"
                 };
               }
             }
@@ -1437,19 +1606,19 @@ async function loadCurrentStatus() {
   // Pre-trip mode
   if (diffDays > 0) {
     return {
-      city: "Pre-Trip",
-      stageLabel: diffDays + "d to takeoff",
+      city: "Little Rock",
+      stageLabel: diffDays + " days until trip",
       mapQuery: "Little Rock, AR",
-      statusSummary: "Once Josh departs on March 21, this dynamic tracker will update in real-time to show where Josh is and what he's doing at every moment according to his itinerary!",
-      mediumSummary: "Live tracking activates March 21 at takeoff! Tap Tour ↗ for the complete 10-day trip itinerary.",
-      todaysFocus: "Pre-trip packing & preparations in Little Rock. Tap Tour for the complete 10-day itinerary.",
+      statusSummary: "Josh leaves for Japan on March 21, 2027. Once the trip begins, this box will automatically show where he is and what he's doing each day.",
+      mediumSummary: "Trip starts March 21! Tap All Days ↗ to see the full 11-day schedule.",
+      todaysFocus: "Preparing at home in Little Rock. Tap All Days to see the full 11-day schedule.",
       hotel: {
         name: "Little Rock, AR",
-        fullName: "Home Base • Little Rock, Arkansas",
-        address: "Little Rock, AR, USA (Pre-Trip Preparation)",
-        addressJa: "アメリカ合衆国 アーカンソー州リトルロック (出発前)",
+        fullName: "At Home • Little Rock, Arkansas",
+        address: "Little Rock, AR (Before Trip Starts)",
+        addressJa: "出発前 (アメリカ合衆国 アーカンソー州リトルロック)",
         phone: "N/A",
-        note: "Josh has not departed for Japan yet! Flight takeoff is scheduled for March 21, 2027. First hotel basecamp in Tokyo will be Premier Hotel -CABIN- Shinjuku upon arrival."
+        note: "Josh leaves Little Rock on Sunday, March 21 at 7:00 AM. His first hotel in Tokyo will be Premier Hotel -CABIN- Shinjuku (starting March 22)."
       },
       isFlightDay: false
     };
@@ -1579,10 +1748,10 @@ function getPixelSvgSprite(stateKey) {
 }
 
 // -------------------------------------------------------------
-// MODAL SHEET: DEDICATED EMERGENCY INFORMATION PAGE
-// Directly presented when tapping "🚨 Emergency" on widget
+// MODAL SHEET: U.S. EMBASSY CONTACT INFORMATION
+// Directly presented when tapping "🇺🇸 Embassy" on widget
 // -------------------------------------------------------------
-async function showEmergencySheet(info) {
+async function showEmbassySheet() {
   let wv = new WebView();
   wv.shouldAllowRequest = (req) => {
     let u = req.url;
@@ -1600,21 +1769,21 @@ async function showEmergencySheet(info) {
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-      <title>Josh's Emergency & Safety Hub</title>
+      <title>U.S. Embassy Tokyo Contact</title>
       <style>
         :root { color-scheme: dark; }
         * { box-sizing: border-box; }
         body {
           margin: 0; padding: 20px 16px 40px 16px;
-          background: #04060e radial-gradient(ellipse 85% 45% at 50% 0%, rgba(239, 68, 68, 0.16), rgba(0, 72, 180, 0.16), transparent 72%) no-repeat;
+          background: #04060e radial-gradient(ellipse 85% 45% at 50% 0%, rgba(0, 72, 180, 0.2), transparent 72%) no-repeat;
           color: #ffffff;
           font-family: -apple-system, BlinkMacSystemFont, "Chakra Petch", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
         }
         ${getPixelCssAnimations()}
         .header { text-align: center; margin-bottom: 20px; }
         .badge {
-          display: inline-block; background: linear-gradient(160deg, #7f1d1d 0%, #3b080e 100%);
-          color: #ff99a2; border: 1.5px solid #ff8a95;
+          display: inline-block; background: linear-gradient(155deg, #0058c4 0%, #002382 100%);
+          color: #67e8f9; border: 1.5px solid #d6e4ff;
           border-radius: 5px; padding: 4px 10px; font-size: 11px; font-weight: 700;
           letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px;
           text-shadow: 1.5px 1.5px 0 #000;
@@ -1628,104 +1797,34 @@ async function showEmergencySheet(info) {
           padding: 14px; margin-bottom: 14px;
         }
         .card-title { font-size: 13px; font-weight: 800; color: #67e8f9; text-transform: uppercase; margin-bottom: 8px; text-shadow: 1.5px 1.5px 0 #000; letter-spacing: 0.04em; }
-        .emerg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
         .btn {
-          display: block; text-align: center; text-decoration: none; padding: 10px 8px;
+          display: block; text-align: center; text-decoration: none; padding: 10px 8px; margin-top: 12px;
           border-radius: 5px; font-size: 12px; font-weight: 700; text-shadow: 1.5px 1.5px 0 #000;
           box-shadow: inset 0 0 0 1px rgba(3, 8, 36, 0.85), 0 3px 8px rgba(0,0,0,0.4);
         }
-        .btn-red { background: linear-gradient(160deg, #7f1d1d 0%, #3b080e 100%); color: #ff99a2; border: 1.5px solid #ff8a95; }
         .btn-blue { background: linear-gradient(155deg, #0058c4 0%, #001f73 100%); color: #67e8f9; border: 1.5px solid #d6e4ff; }
-        .btn-green { background: linear-gradient(160deg, #065f46 0%, #022c22 100%); color: #6ee7b7; border: 1.5px solid #6ee7b7; }
-        .btn-slate { background: linear-gradient(155deg, #2b374b 0%, #111622 100%); color: #dce8ff; border: 1.5px solid #d6e4ff; }
-        .phrase-card {
-          background: linear-gradient(160deg, rgba(0, 42, 130, 0.92) 0%, rgba(0, 12, 58, 0.96) 100%);
-          border: 1px solid rgba(214, 228, 255, 0.35); border-radius: 5px; padding: 8px 10px; margin-top: 6px;
-          font-size: 11px; line-height: 1.4; border-left: 3px solid #ff8a95;
-        }
-        .phrase-en { font-weight: 700; color: #ffffff; }
-        .phrase-ja { color: #ff99a2; font-size: 12px; margin-top: 2px; font-weight: 600; }
-        .phrase-romaji { color: #9eb8e8; font-size: 10px; font-style: italic; }
-        .footer-note { text-align: center; font-size: 11px; color: #9eb8e8; margin-top: 24px; line-height: 1.5; }
+        .footer-note { text-align: center; font-size: 14px; color: #9eb8e8; margin-top: 24px; line-height: 1.5; }
       </style>
     </head>
     <body>
       <div class="header">
-        <span class="badge">🚨 24/7 Safety & Assistance</span>
-        <h1 class="title">Emergency Hub</h1>
-        <div class="subtitle">Tin Leg Travel Insurance, Embassy & Japanese First Responders</div>
+        <span class="badge">🇺🇸 Consular Assistance</span>
+        <h1 class="title">U.S. Embassy in Tokyo</h1>
+        <div class="subtitle">Official 24/7 phone number if an emergency ever happens in Japan</div>
       </div>
 
-      <!-- Tin Leg Platinum Travel Insurance -->
-      <div class="card" style="border-color: rgba(239, 68, 68, 0.45);">
-        <div class="card-title" style="color: #fca5a5;">🛡️ Travel Medical & Cancellation Insurance</div>
-        <div style="font-size: 12px; line-height: 1.55; color: #cbd5e1;">
-          <strong>Provider:</strong> Tin Leg Platinum Policy<br>
-          <strong>Coverage:</strong> $100,000 Emergency Medical • $500,000 Medical Evacuation • $20,000 Trip Cancellation<br>
-          <strong>24/7 International Emergency Hotline:</strong> <a href="tel:+17272645657" style="color: #ffd166; font-weight: bold;">+1 727-264-5657</a><br>
-          <strong>US Toll-Free:</strong> 844-927-9265
-        </div>
-        <div class="emerg-grid">
-          <a class="btn btn-red" href="tel:+17272645657">🚨 Call Tin Leg 24/7</a>
-          <a class="btn btn-blue" href="https://tinleg.com/report-claim">📋 Online Claim Portal</a>
-        </div>
-      </div>
-
-      <!-- US Embassy & Japan First Responders -->
       <div class="card">
-        <div class="card-title" style="color: #93c5fd;">🇺🇸 U.S. Embassy & Japan Emergency Numbers</div>
-        <div style="font-size: 12px; line-height: 1.55; color: #cbd5e1;">
-          <strong>U.S. Embassy Tokyo:</strong> 1-10-5 Akasaka, Minato-ku, Tokyo<br>
-          <strong>Embassy 24/7 Emergency Line:</strong> <a href="tel:+81332245000" style="color: #93c5fd; font-weight: 700;">+81 3-3224-5000</a><br>
-          <strong>Japan Police:</strong> 110 &nbsp;•&nbsp; <strong>Fire / Ambulance:</strong> 119<br>
-          <strong>Japan Helpline (English 24/7):</strong> 0570-000-911
+        <div class="card-title" style="color: #93c5fd; font-size: 15px;">🇺🇸 U.S. Embassy Tokyo</div>
+        <div style="font-size: 16px; line-height: 1.6; color: #e2e8f0; margin-bottom: 14px;">
+          <strong>Address:</strong> 1-10-5 Akasaka, Minato-ku, Tokyo<br>
+          <strong>24/7 Phone:</strong> <a href="tel:+81332245000" style="color: #93c5fd; font-weight: 700;">+81 3-3224-5000</a>
         </div>
-        <div class="emerg-grid">
-          <a class="btn btn-blue" href="tel:+81332245000">🇺🇸 Call US Embassy</a>
-          <a class="btn btn-slate" href="tel:110">🚓 Dial 110 Police</a>
-        </div>
-      </div>
-
-      <!-- Active Hotel Basecamp -->
-      <div class="card">
-        <div class="card-title">🏨 Current Accommodations Front Desk</div>
-        <div style="font-size: 14px; font-weight: 800; color: #ffffff;">${info.hotel.name}</div>
-        <div style="font-size: 12px; color: #cbd5e1; margin-top: 3px;">${info.hotel.address}</div>
-        ${info.hotel.addressJa ? `<div style="font-size: 12px; color: #94a3b8; margin-top: 3px;">🇯🇵 ${info.hotel.addressJa}</div>` : ""}
-        <div style="display: flex; gap: 8px; margin-top: 10px;">
-          ${info.hotel.phone !== "N/A" ? `<a class="btn btn-green" style="flex: 1;" href="tel:${info.hotel.phone.replace(/[^0-9+]/g, '')}">📞 Call Front Desk</a>` : ""}
-          <a class="btn btn-blue" style="flex: 1;" href="https://maps.apple.com/?q=${encodeURIComponent(info.hotel.name + " " + info.hotel.address)}">🗺️ Maps ↗</a>
-        </div>
-      </div>
-
-      <!-- Emergency Japanese Medical Phrases -->
-      <div class="card">
-        <div class="card-title" style="color: #ffd166;">🏥 Emergency Japanese (Show to Taxi / Responders)</div>
-        <div class="phrase-card">
-          <div class="phrase-en">Please call an ambulance!</div>
-          <div class="phrase-ja">救急車を呼んでください</div>
-          <div class="phrase-romaji">Kyūkyūsha o yonde kudasai</div>
-        </div>
-        <div class="phrase-card">
-          <div class="phrase-en">Please take me to the nearest hospital.</div>
-          <div class="phrase-ja">一番近い病院へ連れて行ってください</div>
-          <div class="phrase-romaji">Ichiban chikai byōin e tsurete itte kudasai</div>
-        </div>
-        <div class="phrase-card">
-          <div class="phrase-en">I need an English-speaking doctor.</div>
-          <div class="phrase-ja">英語を話せる医師をお願いします</div>
-          <div class="phrase-romaji">Eigo o hanaseru ishi o onegaishimasu</div>
-        </div>
-        <div class="phrase-card">
-          <div class="phrase-en">I have international travel health insurance.</div>
-          <div class="phrase-ja">海外旅行保険に加入しています</div>
-          <div class="phrase-romaji">Kaigai ryokō hoken ni kanyū shite imasu</div>
-        </div>
+        <a class="btn btn-blue" style="font-size: 16px; padding: 14px; display: block; text-align: center; text-decoration: none; border-radius: 6px; font-weight: 700;" href="tel:+81332245000">📞 Call U.S. Embassy Tokyo</a>
       </div>
 
       <div class="footer-note">
-        Links open directly in your phone's default browser or phone dialer.<br>
-        Swipe down to close.
+        Tapping the button opens your phone dialer.<br>
+        Swipe down or tap Done to close.
       </div>
     </body>
     </html>
@@ -1737,7 +1836,7 @@ async function showEmergencySheet(info) {
 
 // -------------------------------------------------------------
 // MODAL SHEET: CURRENT HOTEL INFORMATION CARD
-// Directly presented when tapping "🏨 Hotel Base" on widget
+// Directly presented when tapping the hotel card on widget
 // -------------------------------------------------------------
 async function showHotelSheet(info) {
   let wv = new WebView();
@@ -1757,81 +1856,80 @@ async function showHotelSheet(info) {
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-      <title>Josh's Hotel Basecamp</title>
+      <title>Where Josh Is Staying</title>
       <style>
         :root { color-scheme: dark; }
         * { box-sizing: border-box; }
         body {
           margin: 0; padding: 20px 16px 40px 16px;
           background: #04060e radial-gradient(ellipse 85% 45% at 50% 0%, rgba(16, 185, 129, 0.14), rgba(0, 72, 180, 0.16), transparent 72%) no-repeat;
-          color: #ffffff;
-          font-family: -apple-system, BlinkMacSystemFont, "Chakra Petch", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+          color: #ffffff; font-size: 16px; line-height: 1.5;
+          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
         }
         .header { text-align: center; margin-bottom: 20px; }
         .badge {
           display: inline-block; background: linear-gradient(155deg, #0058c4 0%, #002382 100%);
           color: #ffe066; border: 1.5px solid #d6e4ff;
-          border-radius: 5px; padding: 4px 10px; font-size: 11px; font-weight: 700;
-          letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px;
+          border-radius: 6px; padding: 5px 12px; font-size: 13px; font-weight: 700;
+          letter-spacing: 0.4px; margin-bottom: 8px;
           text-shadow: 1.5px 1.5px 0 #000;
         }
-        .title { font-size: 24px; font-weight: 800; margin: 0 0 4px 0; color: #ffffff; text-shadow: 2px 2px 0 #000; }
-        .subtitle { font-size: 12px; color: #9eb8e8; }
+        .title { font-size: 24px; font-weight: 800; margin: 0 0 6px 0; color: #ffffff; text-shadow: 2px 2px 0 #000; }
+        .subtitle { font-size: 15px; color: #9eb8e8; }
         .card {
           background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
-          border: 2px solid #d6e4ff; border-radius: 6px;
+          border: 2px solid #d6e4ff; border-radius: 8px;
           box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 18px rgba(0,0,0,0.55);
-          padding: 16px; margin-bottom: 14px;
+          padding: 18px; margin-bottom: 16px;
         }
-        .card-title { font-size: 13px; font-weight: 800; color: #67e8f9; text-transform: uppercase; margin-bottom: 10px; text-shadow: 1.5px 1.5px 0 #000; letter-spacing: 0.04em; }
-        .hotel-name { font-size: 18px; font-weight: 800; color: #ffffff; margin-bottom: 6px; text-shadow: 1.5px 1.5px 0 #000; }
-        .hotel-addr { font-size: 13px; color: #dce8ff; line-height: 1.45; }
-        .hotel-ja { font-size: 13px; color: #9eb8e8; font-family: sans-serif; margin-top: 6px; }
-        .actions-row { display: flex; gap: 8px; margin-top: 16px; }
+        .card-title { font-size: 15px; font-weight: 800; color: #67e8f9; text-transform: uppercase; margin-bottom: 10px; text-shadow: 1.5px 1.5px 0 #000; letter-spacing: 0.03em; }
+        .hotel-name { font-size: 20px; font-weight: 800; color: #ffffff; margin-bottom: 6px; text-shadow: 1.5px 1.5px 0 #000; }
+        .hotel-addr { font-size: 15px; color: #dce8ff; line-height: 1.5; }
+        .hotel-ja { font-size: 15px; color: #9eb8e8; font-family: sans-serif; margin-top: 6px; }
+        .actions-row { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
         .btn {
-          flex: 1; text-align: center; text-decoration: none; padding: 12px;
-          border-radius: 5px; font-size: 12px; font-weight: 700; text-shadow: 1.5px 1.5px 0 #000;
+          text-align: center; text-decoration: none; padding: 14px; min-height: 48px;
+          border-radius: 6px; font-size: 16px; font-weight: 700; text-shadow: 1.5px 1.5px 0 #000;
           box-shadow: inset 0 0 0 1px rgba(3, 8, 36, 0.85), 0 3px 8px rgba(0,0,0,0.4);
         }
         .btn-blue { background: linear-gradient(155deg, #0058c4 0%, #001f73 100%); color: #67e8f9; border: 1.5px solid #d6e4ff; }
         .btn-green { background: linear-gradient(160deg, #065f46 0%, #022c22 100%); color: #6ee7b7; border: 1.5px solid #6ee7b7; }
-        .footer-note { text-align: center; font-size: 11px; color: #9eb8e8; margin-top: 24px; line-height: 1.5; }
+        .footer-note { text-align: center; font-size: 14px; color: #9eb8e8; margin-top: 24px; line-height: 1.5; }
       </style>
     </head>
     <body>
       <div class="header">
-        <span class="badge">${(info.hotel.phone === "N/A" || info.hotel.name.includes("Little Rock")) ? "🏡 Home Basecamp" : "🏨 Accommodations Basecamp"}</span>
+        <span class="badge">${(info.hotel.phone === "N/A" || info.hotel.name.includes("Little Rock")) ? "🏡 At Home" : "🏨 Current Hotel"}</span>
         <h1 class="title">${info.hotel.fullName || info.hotel.name}</h1>
-        <div class="subtitle">${(info.hotel.phone === "N/A" || info.hotel.name.includes("Little Rock")) ? "Josh is currently home in Arkansas (Signifies he hasn't departed yet!)" : "Where Josh is staying in Japan"}</div>
+        <div class="subtitle">${(info.hotel.phone === "N/A" || info.hotel.name.includes("Little Rock")) ? "Josh is still home in Arkansas before his March 21 flight." : "Where Josh is staying right now in Japan"}</div>
       </div>
 
-      <div class="card" style="border-color: rgba(255, 209, 102, 0.4);">
-        <div class="card-title">${(info.hotel.phone === "N/A" || info.hotel.name.includes("Little Rock")) ? "Active Basecamp" : "Active Accommodations"}</div>
+      <div class="card" style="border-color: rgba(255, 209, 102, 0.45);">
+        <div class="card-title">${(info.hotel.phone === "N/A" || info.hotel.name.includes("Little Rock")) ? "Current Location" : "Current Hotel"}</div>
         <div class="hotel-name">${info.hotel.name}</div>
         <div class="hotel-addr">${info.hotel.address}</div>
         ${info.hotel.addressJa ? `<div class="hotel-ja">${info.hotel.addressJa}</div>` : ""}
-        ${info.hotel.note ? `<div style="font-size: 12px; color: #ffd166; margin-top: 8px; line-height: 1.45;">${info.hotel.note}</div>` : ""}
+        ${info.hotel.note ? `<div style="font-size: 15px; color: #ffd166; margin-top: 10px; line-height: 1.5;">${info.hotel.note}</div>` : ""}
         
         <div class="actions-row">
           <a class="btn btn-blue" href="https://maps.apple.com/?q=${encodeURIComponent(info.hotel.name + " " + info.hotel.address)}">🗺️ Open in Apple Maps</a>
-          ${info.hotel.phone !== "N/A" ? `<a class="btn btn-green" href="tel:${info.hotel.phone.replace(/[^0-9+]/g, '')}">📞 Call Front Desk</a>` : ""}
+          ${info.hotel.phone !== "N/A" ? `<a class="btn btn-green" href="tel:${info.hotel.phone.replace(/[^0-9+]/g, '')}">📞 Call Hotel Front Desk</a>` : ""}
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title" style="color: #93c5fd;">📍 Hotel Details & Tour Base</div>
-        <div style="font-size: 12px; color: #cbd5e1; line-height: 1.5;">
-          • <strong>Tokyo Arrival (Mar 22 - 23):</strong> Premier Hotel -CABIN- Shinjuku<br>
-          • <strong>Tokyo Tour Base (Mar 23 - 26):</strong> Hotel Groove Shinjuku (Tokyu Kabukicho Tower)<br>
-          • <strong>Kyoto (Mar 26 - 28):</strong> Solaria Nishitetsu Hotel Kyoto Premier<br>
-          • <strong>Osaka (Mar 28 - 31):</strong> voco Osaka Central (IHG)<br>
-          • Luggage transfers between cities handled by tour operator.
+        <div class="card-title" style="color: #93c5fd;">📍 All Hotels on Josh's Trip</div>
+        <div style="font-size: 15px; color: #e2e8f0; line-height: 1.65;">
+          • <strong>Tokyo Arrival (Mar 22 – 23):</strong> Premier Hotel -CABIN- Shinjuku<br>
+          • <strong>Tokyo Main Stay (Mar 23 – 26):</strong> Hotel Groove Shinjuku<br>
+          • <strong>Kyoto (Mar 26 – 28):</strong> Solaria Nishitetsu Hotel Kyoto Premier<br>
+          • <strong>Osaka (Mar 28 – 31):</strong> voco Osaka Central<br>
+          • Main suitcases are transferred directly between hotels by the tour.
         </div>
       </div>
 
       <div class="footer-note">
-        Where's Josh? • Accommodations Hub<br>
-        Swipe down to close.
+        Swipe down or tap Done to close.
       </div>
     </body>
     </html>
@@ -1842,10 +1940,10 @@ async function showHotelSheet(info) {
 }
 
 // -------------------------------------------------------------
-// MODAL SHEET: FULL 10-DAY TRIP ITINERARY
-// Directly presented when tapping "📍 Status & Itinerary" on widget
+// MODAL SHEET: FULL 11-DAY TRIP SCHEDULE
 // -------------------------------------------------------------
 async function showTimelineSheet() {
+  await loadCurrentStatus();
   let wv = new WebView();
   wv.shouldAllowRequest = (req) => {
     let u = req.url;
@@ -1868,7 +1966,7 @@ async function showTimelineSheet() {
         <div class="day-content">
           <div class="day-city">${item.city.toUpperCase()} • <span class="day-region">${item.region}</span></div>
           <div class="day-summary">${item.statusSummary}</div>
-          <div class="day-focus"><strong>🎯 Focus:</strong> ${item.todaysFocus}</div>
+          <div class="day-focus"><strong>Plan:</strong> ${item.todaysFocus}</div>
           <div class="day-hotel">🏨 ${item.hotel.name}</div>
         </div>
       </div>
@@ -1881,64 +1979,63 @@ async function showTimelineSheet() {
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-      <title>Josh's 10-Day Japan Timeline</title>
+      <title>Josh's Japan Schedule</title>
       <style>
         :root { color-scheme: dark; }
         * { box-sizing: border-box; }
         body {
           margin: 0; padding: 20px 16px 40px 16px;
           background: #04060e radial-gradient(ellipse 85% 45% at 50% 0%, rgba(16, 185, 129, 0.14), rgba(0, 72, 180, 0.16), transparent 72%) no-repeat;
-          color: #ffffff;
-          font-family: -apple-system, BlinkMacSystemFont, "Chakra Petch", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+          color: #ffffff; font-size: 16px; line-height: 1.5;
+          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
         }
         .header { text-align: center; margin-bottom: 20px; }
         .badge {
           display: inline-block; background: linear-gradient(155deg, #0058c4 0%, #002382 100%);
           color: #ffe066; border: 1.5px solid #d6e4ff;
-          border-radius: 5px; padding: 4px 10px; font-size: 11px; font-weight: 700;
-          letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px;
+          border-radius: 6px; padding: 5px 12px; font-size: 13px; font-weight: 700;
+          letter-spacing: 0.4px; margin-bottom: 8px;
           text-shadow: 1.5px 1.5px 0 #000;
         }
-        .title { font-size: 24px; font-weight: 800; margin: 0 0 4px 0; color: #ffffff; text-shadow: 2px 2px 0 #000; }
-        .subtitle { font-size: 12px; color: #9eb8e8; }
+        .title { font-size: 24px; font-weight: 800; margin: 0 0 6px 0; color: #ffffff; text-shadow: 2px 2px 0 #000; }
+        .subtitle { font-size: 15px; color: #9eb8e8; }
         .day-row {
           display: flex; gap: 12px; margin-bottom: 14px;
           background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
-          border: 2px solid #d6e4ff; border-radius: 6px; padding: 12px;
+          border: 2px solid #d6e4ff; border-radius: 8px; padding: 14px;
           box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 16px rgba(0,0,0,0.5);
         }
         .date-badge {
-          font-size: 12px; font-weight: 900; color: #ffe066;
+          font-size: 14px; font-weight: 800; color: #ffe066;
           background: linear-gradient(160deg, rgba(0, 42, 130, 0.94), rgba(0, 12, 58, 0.96));
-          border: 1.5px solid rgba(255, 224, 102, 0.7); border-radius: 5px;
+          border: 1.5px solid rgba(255, 224, 102, 0.7); border-radius: 6px;
           padding: 8px 10px; align-self: flex-start; text-align: center;
           text-shadow: 1.5px 1.5px 0 #000;
         }
         .day-content { flex: 1; }
-        .day-city { font-size: 12px; font-weight: 800; color: #ffffff; margin-bottom: 3px; text-shadow: 1.5px 1.5px 0 #000; }
-        .day-region { font-size: 11px; color: #67e8f9; font-weight: 700; }
-        .day-summary { font-size: 12px; color: #dce8ff; line-height: 1.45; margin-bottom: 6px; }
-        .day-focus { font-size: 11px; color: #9eb8e8; margin-bottom: 6px; line-height: 1.4; }
-        .day-hotel { font-size: 11px; font-weight: 700; color: #ffe066; text-shadow: 1px 1px 0 #000; }
-        .footer-note { text-align: center; font-size: 11px; color: #9eb8e8; margin-top: 24px; }
+        .day-city { font-size: 16px; font-weight: 800; color: #ffffff; margin-bottom: 4px; text-shadow: 1.5px 1.5px 0 #000; }
+        .day-region { font-size: 14px; color: #67e8f9; font-weight: 700; }
+        .day-summary { font-size: 15px; color: #e2e8f0; line-height: 1.5; margin-bottom: 6px; }
+        .day-focus { font-size: 14px; color: #cbd5e1; margin-bottom: 6px; line-height: 1.45; }
+        .day-hotel { font-size: 14px; font-weight: 700; color: #ffe066; text-shadow: 1px 1px 0 #000; }
+        .footer-note { text-align: center; font-size: 14px; color: #9eb8e8; margin-top: 24px; }
       </style>
     </head>
     <body>
       <div class="header">
-        <span class="badge">📅 Complete Tour Calendar</span>
-        <h1 class="title">10-Day Japan Itinerary</h1>
-        <div class="subtitle">SideQuests Japan 2027 • Tokyo, Mt. Fuji, Kyoto, Nara, Osaka</div>
+        <span class="badge">📅 Day-by-Day Schedule</span>
+        <h1 class="title">Josh's Japan Trip</h1>
+        <div class="subtitle">March 21 – March 31, 2027 • Tokyo, Mt. Fuji, Kyoto &amp; Osaka</div>
       </div>
 
       ${daysHtml}
 
       <div style="text-align: center; margin: 24px 0 10px 0;">
-        <a href="${WEB_DASHBOARD_URL}" style="display: inline-block; background: linear-gradient(145deg, #0066db 0%, #002a8f 100%); border: 1.5px solid #d6e4ff; color: #ffe066; text-decoration: none; font-size: 13px; font-weight: 700; padding: 10px 18px; border-radius: 5px; text-shadow: 1.5px 1.5px 0 #000; box-shadow: inset 0 0 0 1px rgba(3, 8, 36, 0.85), 0 4px 12px rgba(0,0,0,0.5);">🌐 Open Live Web Tracker Dashboard ↗</a>
+        <a href="${WEB_DASHBOARD_URL}" style="display: inline-block; background: linear-gradient(145deg, #0066db 0%, #002a8f 100%); border: 1.5px solid #d6e4ff; color: #ffe066; text-decoration: none; font-size: 16px; font-weight: 700; padding: 12px 20px; border-radius: 6px; text-shadow: 1.5px 1.5px 0 #000; box-shadow: inset 0 0 0 1px rgba(3, 8, 36, 0.85), 0 4px 12px rgba(0,0,0,0.5);">🌐 Open Live Web Page ↗</a>
       </div>
 
       <div class="footer-note">
-        Follow along each day as Josh travels through Japan.<br>
-        Swipe down to close.
+        Swipe down or tap Done to close.
       </div>
     </body>
     </html>
@@ -1949,9 +2046,10 @@ async function showTimelineSheet() {
 }
 
 // -------------------------------------------------------------
-// MODAL SHEET: COMPLETE FLIGHT TRACKER & RESERVATIONS
+// MODAL SHEET: FLIGHTS & LIVE FLIGHT STATUS
 // -------------------------------------------------------------
 async function showFlightsSheet() {
+  await loadCurrentStatus();
   let wv = new WebView();
   wv.shouldAllowRequest = (req) => {
     let u = req.url;
@@ -1976,9 +2074,11 @@ async function showFlightsSheet() {
     return `
       <div class="flight-card">
         <div class="flight-header">
-          <span class="flight-num">${leg.flightNumber}</span>
-          <span class="flight-aircraft">${leg.aircraft}</span>
-          <a class="track-btn" href="${leg.flightAwareUrl}">Live Track ✈️</a>
+          <div>
+            <span class="flight-num">${leg.flightNumber}</span>
+            <div class="flight-aircraft">${leg.aircraft}</div>
+          </div>
+          <a class="track-btn" href="${leg.flightAwareUrl}">Check Flight Status ✈️</a>
         </div>
         <div class="route-row">
           <div class="airport-col">
@@ -2014,9 +2114,11 @@ async function showFlightsSheet() {
     return `
       <div class="flight-card">
         <div class="flight-header">
-          <span class="flight-num">${leg.flightNumber}</span>
-          <span class="flight-aircraft">${leg.aircraft}</span>
-          <a class="track-btn" href="${leg.flightAwareUrl}">Live Track ✈️</a>
+          <div>
+            <span class="flight-num">${leg.flightNumber}</span>
+            <div class="flight-aircraft">${leg.aircraft}</div>
+          </div>
+          <a class="track-btn" href="${leg.flightAwareUrl}">Check Flight Status ✈️</a>
         </div>
         <div class="route-row">
           <div class="airport-col">
@@ -2045,119 +2147,119 @@ async function showFlightsSheet() {
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-      <title>Josh's Verified Flights</title>
+      <title>Josh's Flights</title>
       <style>
         :root { color-scheme: dark; }
         * { box-sizing: border-box; }
         body {
           margin: 0; padding: 20px 16px 40px 16px;
           background: #04060e radial-gradient(ellipse 85% 45% at 50% 0%, rgba(16, 185, 129, 0.14), rgba(0, 72, 180, 0.16), transparent 72%) no-repeat;
-          color: #ffffff;
-          font-family: -apple-system, BlinkMacSystemFont, "Chakra Petch", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+          color: #ffffff; font-size: 16px; line-height: 1.5;
+          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
         }
         .header { text-align: center; margin-bottom: 20px; }
         .badge {
           display: inline-block; background: linear-gradient(155deg, #0058c4 0%, #002382 100%);
           color: #67e8f9; border: 1.5px solid #d6e4ff;
-          border-radius: 5px; padding: 4px 10px; font-size: 11px; font-weight: 700;
-          letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px;
+          border-radius: 6px; padding: 5px 12px; font-size: 13px; font-weight: 700;
+          letter-spacing: 0.4px; margin-bottom: 8px;
           text-shadow: 1.5px 1.5px 0 #000;
         }
         .title { font-size: 24px; font-weight: 800; margin: 0 0 6px 0; color: #ffffff; text-shadow: 2px 2px 0 #000; }
-        .subtitle { font-size: 12px; color: #9eb8e8; }
+        .subtitle { font-size: 15px; color: #9eb8e8; }
         .pax-card {
           background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
-          border: 2px solid #d6e4ff; border-radius: 6px;
+          border: 2px solid #d6e4ff; border-radius: 8px;
           box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 16px rgba(0,0,0,0.5);
-          padding: 12px 14px; margin-bottom: 20px; font-size: 12px;
+          padding: 14px 16px; margin-bottom: 20px; font-size: 15px; line-height: 1.6;
         }
         .section-title {
-          font-size: 12px; font-weight: 800; color: #67e8f9;
-          letter-spacing: 0.6px; text-transform: uppercase; margin: 20px 0 10px 4px;
+          font-size: 15px; font-weight: 800; color: #67e8f9;
+          letter-spacing: 0.5px; text-transform: uppercase; margin: 22px 0 10px 4px;
           text-shadow: 1.5px 1.5px 0 #000;
         }
         .flight-card {
           background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
-          border: 2px solid #d6e4ff; border-radius: 6px;
+          border: 2px solid #d6e4ff; border-radius: 8px;
           box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 16px rgba(0,0,0,0.5);
-          padding: 14px; margin-bottom: 10px;
+          padding: 16px; margin-bottom: 12px;
         }
         .flight-header {
-          display: flex; justify-content: space-between; align-items: center;
-          margin-bottom: 10px; border-bottom: 1px solid rgba(214,228,255,0.22); padding-bottom: 8px;
+          display: flex; justify-content: space-between; align-items: center; gap: 10px;
+          margin-bottom: 12px; border-bottom: 1px solid rgba(214,228,255,0.22); padding-bottom: 10px;
         }
-        .flight-num { font-size: 14px; font-weight: 800; color: #ffffff; text-shadow: 1.5px 1.5px 0 #000; }
-        .flight-aircraft { font-size: 11px; color: #9eb8e8; }
+        .flight-num { font-size: 17px; font-weight: 800; color: #ffffff; text-shadow: 1.5px 1.5px 0 #000; display: block; }
+        .flight-aircraft { font-size: 13px; color: #9eb8e8; }
         .track-btn {
           background: linear-gradient(160deg, rgba(0, 42, 130, 0.94), rgba(0, 12, 58, 0.96));
-          color: #67e8f9; border: 1px solid #d6e4ff; text-decoration: none;
-          font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 4px;
-          text-shadow: 1px 1px 0 #000;
+          color: #67e8f9; border: 1.5px solid #d6e4ff; text-decoration: none;
+          font-size: 14px; font-weight: 700; padding: 8px 12px; border-radius: 6px;
+          text-shadow: 1px 1px 0 #000; white-space: nowrap;
         }
-        .route-row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; }
+        .route-row { display: flex; justify-content: space-between; align-items: center; margin: 12px 0; }
         .airport-col { flex: 1; }
         .right-col { text-align: right; }
-        .airport-code { font-size: 20px; font-weight: 900; color: #ffe066; display: block; text-shadow: 1.5px 1.5px 0 #000; }
-        .airport-city { font-size: 11px; color: #9eb8e8; display: block; margin-top: 1px; }
-        .airport-time { font-size: 11px; font-weight: 600; color: #dce8ff; display: block; margin-top: 3px; }
+        .airport-code { font-size: 22px; font-weight: 900; color: #ffe066; display: block; text-shadow: 1.5px 1.5px 0 #000; }
+        .airport-city { font-size: 14px; color: #dce8ff; display: block; margin-top: 2px; font-weight: 600; }
+        .airport-time { font-size: 14px; font-weight: 600; color: #9eb8e8; display: block; margin-top: 4px; }
         .arrow-col { text-align: center; padding: 0 10px; }
-        .arrow-line { font-size: 14px; color: #67e8f9; }
-        .duration { font-size: 10px; color: #9eb8e8; display: block; margin-top: 2px; }
-        .flight-notes { font-size: 11px; color: #dce8ff; line-height: 1.4; border-top: 1px solid rgba(214,228,255,0.16); padding-top: 8px; margin-top: 8px; }
+        .arrow-line { font-size: 16px; color: #67e8f9; }
+        .duration { font-size: 13px; color: #9eb8e8; display: block; margin-top: 2px; }
+        .flight-notes { font-size: 14px; color: #e2e8f0; line-height: 1.5; border-top: 1px solid rgba(214,228,255,0.16); padding-top: 10px; margin-top: 10px; }
         .layover-box {
-          background: rgba(120, 72, 0, 0.28); border: 1px dashed rgba(255, 224, 102, 0.55);
-          border-radius: 5px; padding: 10px 12px; margin-bottom: 10px; font-size: 12px;
+          background: rgba(120, 72, 0, 0.28); border: 1.5px dashed rgba(255, 224, 102, 0.55);
+          border-radius: 6px; padding: 12px 14px; margin-bottom: 12px; font-size: 15px;
         }
         .layover-title { font-weight: 700; color: #ffe066; text-shadow: 1px 1px 0 #000; }
-        .layover-notes { font-size: 11px; color: #dce8ff; margin-top: 2px; }
+        .layover-notes { font-size: 14px; color: #dce8ff; margin-top: 4px; line-height: 1.45; }
         .shinkansen-card {
           background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
-          border: 2px solid #d6e4ff; border-radius: 6px;
+          border: 2px solid #d6e4ff; border-radius: 8px;
           box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 16px rgba(0,0,0,0.5);
-          padding: 12px 14px; margin-top: 12px;
+          padding: 14px 16px; margin-top: 12px;
         }
-        .bullet-title { font-size: 13px; font-weight: 700; color: #6ee7b7; margin-bottom: 4px; text-shadow: 1px 1px 0 #000; }
-        .bullet-desc { font-size: 12px; color: #dce8ff; line-height: 1.45; }
-        .footer-note { text-align: center; font-size: 11px; color: #9eb8e8; margin-top: 26px; }
+        .bullet-title { font-size: 16px; font-weight: 700; color: #6ee7b7; margin-bottom: 6px; text-shadow: 1px 1px 0 #000; }
+        .bullet-desc { font-size: 15px; color: #e2e8f0; line-height: 1.55; }
+        .footer-note { text-align: center; font-size: 14px; color: #9eb8e8; margin-top: 26px; }
       </style>
     </head>
     <body>
       <div class="header">
-        <span class="badge">✈️ Verified Master Flight Hub</span>
-        <h1 class="title">Josh's Flights</h1>
-        <div class="subtitle">United Airlines & All Nippon Airways (ANA)</div>
+        <span class="badge">✈️ Josh's Flights</span>
+        <h1 class="title">Flight &amp; Train Times</h1>
+        <div class="subtitle">United Airlines &amp; All Nippon Airways (ANA)</div>
       </div>
 
       <div class="pax-card">
         <strong>Passenger:</strong> ${FLIGHT_RESERVATION.passenger}<br>
-        <strong>eTicket:</strong> <span style="font-family: monospace; color: #ffd166;">${FLIGHT_RESERVATION.eTicket}</span><br>
-        <strong>Carrier:</strong> United UA & ANA NH
+        <strong>Confirmation:</strong> <span style="font-family: monospace; color: #ffd166; font-weight: 700;">${FLIGHT_RESERVATION.confirmation}</span><br>
+        <strong>eTicket:</strong> <span style="font-family: monospace; color: #ffd166;">${FLIGHT_RESERVATION.eTicket}</span>
       </div>
 
-      <div class="section-title">Outbound Journey (USA ➔ Japan)</div>
+      <div class="section-title">Going to Japan (March 21 – 22)</div>
       ${outboundHtml}
 
-      <div class="section-title">Return Journey (Japan ➔ USA)</div>
+      <div class="section-title">Coming Home (March 31)</div>
       ${returnHtml}
 
-      <div class="section-title">Domestic Bullet Trains (In-Country)</div>
+      <div class="section-title">Bullet Trains in Japan</div>
       <div class="shinkansen-card">
         <div class="bullet-title">🚅 Nozomi No. 23 (Tokyo ➔ Kyoto)</div>
         <div class="bullet-desc">
-          • <strong>Friday, March 26:</strong> Departs Tokyo Station 10:12 AM, arrives Kyoto Station 12:23 PM (2h 11m at 185 mph).<br>
-          • Luggage handled and transferred directly to hotel by tour operator.
+          • <strong>Friday, March 26:</strong> Leaves Tokyo 10:12 AM, arrives Kyoto 12:23 PM (2h 11m).<br>
+          • Main luggage is transferred to the hotel by the tour.
         </div>
       </div>
-      <div class="shinkansen-card" style="margin-top: 8px;">
-        <div class="bullet-title">🚅 Nozomi Shinkansen (Shin-Osaka ➔ Tokyo)</div>
+      <div class="shinkansen-card" style="margin-top: 10px;">
+        <div class="bullet-title">🚅 Nozomi &amp; Narita Express (Osaka ➔ Airport)</div>
         <div class="bullet-desc">
-          • <strong>Wednesday, March 31:</strong> Departs Shin-Osaka ~9:00 AM, arrives Tokyo Station ~11:30 AM before transfer to Haneda Airport for flight home.
+          • <strong>Wednesday, March 31:</strong> Leaves Shin-Osaka 9:15 AM, arrives Shinagawa 11:30 AM, then takes the Narita Express (~11:50 AM – 12:55 PM) straight to Narita Terminal 1.
         </div>
       </div>
 
       <div class="footer-note">
-        Live Tap on "Live Track ✈️" opens real-time radar in your default browser.<br>
-        Swipe down to close.
+        Tap "Check Flight Status ✈️" to see live plane status in your browser.<br>
+        Swipe down or tap Done to close.
       </div>
     </body>
     </html>
