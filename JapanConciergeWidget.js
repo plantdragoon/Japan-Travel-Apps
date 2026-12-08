@@ -548,59 +548,60 @@ function parseProductsFromDoc(txt) {
   let lines = section.split("\n");
   for (let line of lines) {
     let trimmed = line.trim();
-    if (trimmed.startsWith("*") || trimmed.startsWith("-") || trimmed.startsWith("•")) {
-      let content = trimmed.replace(/^[*\-•]\s*/, "");
-      if (content.toLowerCase().startsWith("packing & planned") || content.toLowerCase().startsWith("4.") || content.toLowerCase().startsWith("tax-free shopping")) continue;
+    if (!trimmed) continue;
+    let content = trimmed.replace(/^[*\-•]+\s*/, "").trim();
+    if (!content) continue;
+    if (/^(?:4\.\s*)?Packing\s*&/i.test(content) || /^Tax-Free Shopping/i.test(content)) continue;
+    if (!content.includes(":") && !trimmed.startsWith("*") && !trimmed.startsWith("-") && !trimmed.startsWith("•")) continue;
 
-      let category = "Planned Gear";
-      let name = content;
-      let price = "";
-      let note = "";
-      let url = "";
+    let category = "Planned Gear";
+    let name = content;
+    let price = "";
+    let note = "";
+    let url = "";
 
-      let urlMatch = content.match(/https?:\/\/[^\s\)]+/);
-      if (urlMatch) {
-        url = urlMatch[0];
-        content = content.replace(url, "").trim();
+    let urlMatch = content.match(/https?:\/\/[^\s\)]+/);
+    if (urlMatch) {
+      url = urlMatch[0];
+      content = content.replace(url, "").trim();
+    }
+
+    let priceMatch = content.match(/\(?~?\$[0-9,]+(?:\.[0-9]{2})?(?:\s*[–\-]\s*\$?[0-9,]+(?:\.[0-9]{2})?)?\)?/);
+    if (priceMatch) {
+      price = priceMatch[0].replace(/[()]/g, "").trim();
+      content = content.replace(priceMatch[0], "").trim();
+    }
+
+    if (content.includes(":")) {
+      let colonIdx = content.indexOf(":");
+      category = content.substring(0, colonIdx).trim();
+      content = content.substring(colonIdx + 1).trim();
+    }
+
+    if (content.includes("–")) {
+      let parts = content.split("–");
+      name = parts[0].trim();
+      note = parts.slice(1).join("–").trim();
+    } else if (/ - /.test(content) && !/\([^)]* - [^)]*\)/.test(content)) {
+      let parts = content.split(" - ");
+      name = parts[0].trim();
+      note = parts.slice(1).join(" - ").trim();
+    } else {
+      name = content.trim();
+    }
+
+    name = name.replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, "");
+    note = note.replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, "");
+
+    if (name.length > 1) {
+      if (!url) {
+        let matchBase = BASELINE_PRODUCTS.find(bp => {
+          let bWords = bp.name.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+          return bWords.length > 0 && bWords.slice(0, 2).every(w => name.toLowerCase().includes(w));
+        });
+        url = matchBase ? matchBase.url : ("https://www.google.com/search?q=" + encodeURIComponent(name + " buy online"));
       }
-
-      let priceMatch = content.match(/\(?~?\$[0-9,]+(?:\.[0-9]{2})?\)?/);
-      if (priceMatch) {
-        price = priceMatch[0].replace(/[()]/g, "").trim();
-        content = content.replace(priceMatch[0], "").trim();
-      }
-
-      if (content.includes(":")) {
-        let colonIdx = content.indexOf(":");
-        category = content.substring(0, colonIdx).trim();
-        content = content.substring(colonIdx + 1).trim();
-      }
-
-      if (content.includes("–")) {
-        let parts = content.split("–");
-        name = parts[0].trim();
-        note = parts.slice(1).join("–").trim();
-      } else if (content.includes(" - ")) {
-        let parts = content.split(" - ");
-        name = parts[0].trim();
-        note = parts.slice(1).join(" - ").trim();
-      } else {
-        name = content.trim();
-      }
-
-      name = name.replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, "");
-      note = note.replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, "");
-
-      if (name.length > 1) {
-        if (!url) {
-          let matchBase = BASELINE_PRODUCTS.find(bp => {
-            let bWords = bp.name.toLowerCase().split(/\s+/).filter(w => w.length > 3);
-            return bWords.length > 0 && bWords.slice(0, 2).every(w => name.toLowerCase().includes(w));
-          });
-          url = matchBase ? matchBase.url : ("https://www.google.com/search?q=" + encodeURIComponent(name + " buy online"));
-        }
-        products.push({ name, category, price, note, url });
-      }
+      products.push({ name, category, price, note, url });
     }
   }
   return products;
@@ -753,6 +754,86 @@ function hashDocText(str) {
   return str.length + "_" + (h >>> 0).toString(36);
 }
 
+function parseSection5FromDoc(rawTxt) {
+  if (!rawTxt || typeof rawTxt !== "string") return [];
+  let txt = rawTxt.replace(/\\([->])/g, "$1").replace(/\*\*/g, "");
+  let s5 = txt.search(/(?:^|\n)\s*5\.\s*Cultural/i);
+  if (s5 === -1) s5 = txt.search(/Cultural\s*&\s*Lifestyle/i);
+  if (s5 === -1) return [];
+
+  let rest = txt.substring(s5);
+  let nextSec = rest.search(/\n\s*6\.\s*[A-Z]/);
+  let sec5 = nextSec !== -1 ? rest.substring(0, nextSec) : rest;
+
+  let cards = [];
+  let current = null;
+  let lines = sec5.split("\n");
+
+  for (let rawLine of lines) {
+    let trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    let isBulleted = /^[*\-•#]/.test(trimmed);
+    let clean = trimmed.replace(/^[*\-•#]+\s*/, "").trim();
+    if (!clean) continue;
+    if (/^(?:5\.\s*)?Cultural\s*&\s*Lifestyle/i.test(clean)) continue;
+
+    // Top-level Section 5 subheading: standalone title without a colon/sentence period/quotes
+    let isHeading = !isBulleted &&
+      clean.length >= 6 &&
+      clean.length <= 75 &&
+      !clean.includes(":") &&
+      !clean.includes("「") &&
+      !/[.!?]$/.test(clean) &&
+      /^[A-Z]/.test(clean);
+
+    if (isHeading) {
+      if (current && current.lines.length > 0) {
+        cards.push({ category: current.category, content: current.lines.join("\n") });
+      }
+      current = { category: clean, lines: [] };
+    } else {
+      if (!current) current = { category: "Cultural & Lifestyle Prep", lines: [] };
+      current.lines.push("• " + clean);
+    }
+  }
+
+  if (current && current.lines.length > 0) {
+    cards.push({ category: current.category, content: current.lines.join("\n") });
+  }
+  return cards;
+}
+
+function parseDocPhrases(rawTxt) {
+  if (!rawTxt || typeof rawTxt !== "string") return [];
+  let txt = rawTxt.replace(/\\([->])/g, "$1").replace(/\*\*/g, "");
+  let found = [];
+  let seen = new Set();
+  for (let rawLine of txt.split("\n")) {
+    let line = rawLine.trim().replace(/^[*\-•]+\s*/, "");
+    let pm = line.match(/^(?:([^:「]{2,45}):\s*.*?)?「([^」]+)」\s*\(([^)]+)\)/);
+    if (pm) {
+      let labelPrefix = pm[1] ? pm[1].trim() : "";
+      let japanese = pm[2].trim();
+      let inside = pm[3].trim();
+      if (seen.has(japanese)) continue;
+      seen.add(japanese);
+
+      let romaji = inside;
+      let english = labelPrefix || "Travel Phrase";
+      let splitIdx = inside.indexOf(" - ");
+      if (splitIdx !== -1) {
+        romaji = inside.substring(0, splitIdx).trim();
+        english = inside.substring(splitIdx + 3).trim();
+      }
+      let tag = /oolong|tea|uron|ryokucha|alcohol/i.test(line) ? "Zero-Alcohol" :
+                /bag|heat|chopstick|hot case|konbini|order/i.test(line) ? "Konbini / Street" :
+                /onsen|bath|kashikiri/i.test(line) ? "Onsen" : "Doc Phrase";
+      found.push({ japanese, romaji, english, tag });
+    }
+  }
+  return found;
+}
+
 function parseEmergencyHubFromDoc(rawTxt) {
   let hub = {
     policy: "Tin Leg Platinum Policy",
@@ -865,8 +946,8 @@ async function showIntel(info, yen) {
     let c = (cat || "").toLowerCase();
     if (c.includes("deadline") || c.includes("action") || c.includes("schedule") || c.includes("itinerary")) return "magic";
     if (c.includes("flight") || c.includes("emergency")) return "summon";
-    if (c.includes("transit") || c.includes("shinkansen") || c.includes("footwear") || c.includes("arrival")) return "support";
-    if (c.includes("fuel") || c.includes("gear") || c.includes("tax")) return "command";
+    if (c.includes("transit") || c.includes("payment") || c.includes("shinkansen") || c.includes("arrival")) return "support";
+    if (c.includes("fuel") || c.includes("gear") || c.includes("tax") || c.includes("meal") || c.includes("nutrition") || c.includes("konbini") || c.includes("encounter")) return "command";
     return "independent";
   }
 
@@ -877,10 +958,13 @@ async function showIntel(info, yen) {
       .filter(line => line.length > 0)
       .map(line => {
         if (line.startsWith("•") || line.startsWith("-")) {
-          let clean = line.replace(/^[•\-]\s*/, "");
+          let clean = line.replace(/^[•\-]\s*/, "")
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/^([A-Za-z0-9 &\/\-()]{2,42}:)\s*/, "<strong>$1</strong> ");
           return `<li>${clean}</li>`;
         }
-        return `<p style="margin: 6px 0;">${line}</p>`;
+        let safeP = line.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        return `<p style="margin: 6px 0;">${safeP}</p>`;
       })
       .join("");
 
@@ -1471,7 +1555,7 @@ async function loadItinerary() {
   let departureDate = new Date("2027-03-21T07:00:00-05:00");
   let isPreTrip = now < departureDate;
   let daysUntilTrip = Math.ceil((departureDate - now) / 86400000);
-  const CACHE_VERSION = 3;
+  const CACHE_VERSION = 4;
 
   // Gemini Caching Engine (1-Hour TTL / Text Hash + Mode Match)
   let fm = null;
@@ -1497,7 +1581,7 @@ CRITICAL RULES FOR PRE-TRIP:
 - Do NOT write day-of-trip advice for today like "wear your Brooks Glycerin 23s today", "eat conbini salad chicken", or jet-lag sleep rules for today. Josh is at home in Little Rock preparing months in advance.
 - For "day", return "Countdown: ${daysUntilTrip} Days Until Takeoff".
 - For "activity", summarize the next 1-2 upcoming pre-trip deadlines from Section 1.
-- For "tip" (shown in the "JAPAN BRIEFING" box), write ONE interesting, practical "Know Before You Go" preview (under 115 chars) rotating across his real trip highlights, hotels, transit, or Japan rules—for example: Digital Suica in Apple Wallet, Tokyu Kabukicho Tower / Hotel Groove Shinjuku, SmartEX oversized baggage rule for Mar 31, tour luggage forwarding to Kyoto, Nov 2026 Narita tax-free airport refund rule, or Super Nintendo World at USJ. Do NOT repeat the payment deadline here.`
+- For "tip" (shown in the "JAPAN BRIEFING" box), write ONE interesting, practical "Know Before You Go" preview (under 115 chars) rotating across his real trip highlights, hotels, transit, or Section 5 rules—for example: Digital Suica (Mastercard/Amex reload), ¥10,000 cash reserve, escalator side rules, Tokyu Kabukicho Tower / Groove, SmartEX oversized baggage rule for Mar 31, tour luggage forwarding, Nov 2026 Narita tax-free refund, or Super Nintendo World. Do NOT repeat the payment deadline here.`
         : `MODE: IN-TRIP ACTIVE TRAVEL (${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' }).format(now)} in Japan).
 - Tailor "city", "day", "activity", and "tip" strictly to what Josh is doing TODAY in Japan.`;
 
@@ -1514,7 +1598,7 @@ Return strictly valid JSON with this exact structure:
     "japanese": "おおきに",
     "romaji": "Ookini",
     "english": "Thank you (Kansai dialect)",
-    "tag": "Osaka Slang / Kyoto Etiquette / Onsen Inquiry / Zero-Alcohol Fuel"
+    "tag": "Konbini / Osaka Slang / Kyoto Etiquette / Zero-Alcohol"
   },
   "activeMilestone": {
     "text": "Dec 22 • 1st Tour Installment ($3,224)",
@@ -1530,11 +1614,8 @@ Return strictly valid JSON with this exact structure:
     }
   ],
   "expandedIntel": [
-    { "icon": "📋", "category": "Upcoming Deadlines & Actions", "content": "..." },
-    { "icon": "♨️", "category": "Tattoo & Onsen Protocol", "content": "..." },
-    { "icon": "🍵", "category": "Zero-Alcohol & High-Protein Fuel", "content": "..." },
-    { "icon": "👟", "category": "Footwear & High-Step Endurance", "content": "..." },
-    { "icon": "🚅", "category": "Transit & Shinkansen Luggage", "content": "..." }
+    { "category": "Upcoming Deadlines & Actions", "content": "• ..." },
+    { "category": "Exact Subsection Heading from Doc Section 5", "content": "• ..." }
   ],
   "products": [
     {
@@ -1546,15 +1627,12 @@ Return strictly valid JSON with this exact structure:
     }
   ]
 }
-Traveler Profile & Rules from Master Hub:
-- Zero-alcohol lifestyle: recommend ordering Uron-cha (Oolong tea) or Ryokucha at group dinners/izakayas.
-- Tattoo etiquette: left leg Tactics Ogre tattoo must be covered with water-resistant sleeve/patch in onsens/gyms, or private kashikiri onsen.
-- Nutrition: conbini salad chicken, boiled eggs, edamame, yakitori, wagyu.
-- Footwear: 18k-25k daily steps, Brooks Glycerin 23 shoes, slip-on etiquette for indoor temples/dining.
+Dynamic Sync Rules:
+- Section 5 Sync ('expandedIntel'): Mirror EVERY subsection currently in Section 5 of the Master Document verbatim as its own card (e.g., Mobility/Footwear/Tattoo & Recovery, Transit & Payment Operations, Daily Situational Encounters / Konbini, Meal & Nutrition Planning), keeping all specific details (Suica Mastercard/Amex note, ¥10,000 cash, trash disposal bags, konbini Japanese phrases, WhatsApp/LINE, 110/119) accurate to the latest doc text!
 - Dynamic Products: Parse EVERY single item listed in Section 4 ('Packing & Planned Purchases') of the document into the 'products' array.
 - Dynamic Milestones: Calculate the nearest upcoming deadline from Section 1 ('Action Items') relative to today (${now.toISOString().substring(0, 10)}).
-- Contextual Phrase: Select 1 useful Japanese phrase (e.g. Kyoto tea etiquette, Osaka Kansai-ben slang like 'Ookini', onsen kashikiri inquiry, or ordering oolong tea).
-- Itinerary Context: ` + txt.substring(0, 16000);
+- Contextual Phrase: Pick 1 high-value Japanese phrase (prefer phrases from Section 5 like Konbini counter phrases or Oolong tea ordering, or situational Kyoto/Osaka phrases).
+- Travel Document Full Context: ` + txt.substring(0, 16000);
 
       let r = new Request(ep);
       r.method = "POST";
@@ -1597,6 +1675,9 @@ Traveler Profile & Rules from Master Hub:
   if (localProducts.length === 0) localProducts = BASELINE_PRODUCTS;
   let localMilestone = parseMilestonesFromDoc(txt, now) || getMilestone(now);
   let liveActionItems = parseActionItemsFromDoc(txt);
+  let liveSec5Cards = parseSection5FromDoc(txt);
+  let docPhrases = parseDocPhrases(txt);
+  let selectedDocPhrase = docPhrases.length > 0 ? docPhrases[(now.getHours() + Math.floor(now.getTime() / 86400000)) % docPhrases.length] : null;
   let liveItinDays = parseDocItineraryConcierge(txt);
   let liveHub = parseEmergencyHubFromDoc(txt);
   let dynamicCustomPlaces = [];
@@ -1616,19 +1697,38 @@ Traveler Profile & Rules from Master Hub:
     }
   }
 
+  let defaultSec5Cards = [
+    {
+      icon: "♨️",
+      category: "Mobility, Footwear & Tattoo Management",
+      content: "• Footwear: Brooks Glycerin 23s for 18k–25k steps daily; lock/elastic laces for quick temple shoe removal.\n• Tattoo Coverage: Dark lightweight joggers (Vuori / Barbell Apparel); waterproof cover tape or compression calf sleeve for Hakone foot bath/onsen.\n• Recovery: Roll plantar fascia nightly + ankle CARs."
+    },
+    {
+      icon: "🚅",
+      category: "Transit & Payment Operations",
+      content: "• Digital Suica (Apple Wallet): Reload using Mastercard or Amex (foreign Visa often fails).\n• Cash Reserve: Keep ~¥10,000 ($65–$70) for temples, coin lockers & Ni-chome covers.\n• Escalators & Trash: Left in Tokyo, right in Osaka; carry pet waste bags for street wrappers."
+    },
+    {
+      icon: "🍵",
+      category: "Konbini & Meal Planning",
+      content: "• Ordering Oolong / Green Tea: 「烏龍茶をお願いします」(Uron-cha o onegaishimasu).\n• Conbini Protein: 7-Eleven, Lawson & FamilyMart Salad Chicken, boiled eggs, edamame.\n• Tour Meals: 12 included meals (6 breakfasts, 3 lunches, 2 dinners + Mt. Fuji lunch)."
+    }
+  ];
+  let activeSec5Cards = liveSec5Cards.length > 0 ? liveSec5Cards : defaultSec5Cards;
+
   if (days > 0) {
     let deadlinesContent = liveActionItems.length > 0
       ? liveActionItems.map(item => "• " + item).join("\n")
       : "• Completed: Tokyo buffer hotel (Premier Hotel -CABIN- Shinjuku, Booking.com 5978529912) booked for March 22 arrival.\n• Dec 22, 2026: 1st WeTravel tour installment of $3,224 due.\n• Feb 22, 2027: Final WeTravel installment of $649 due (Mt. Fuji add-on balance).\n• Feb 28, 2027: Book return Nozomi Shinkansen ticket (Shin-Osaka ➔ Shinagawa) on SmartEX. Reserve rear-row seat with oversized baggage area.\n• Mar 7, 2027: Complete Visit Japan Web registration (vjw.digital.go.jp) for immigration/customs QR code.\n• Mar 20, 2027 @ 7:00 AM CDT: Check in via United App/website (24h prior to LIT). Both boarding passes issued. [Conf: NX2F8R / ANA 2O5UDY | eTicket: 0162161409896 | Seat 25C confirmed].\n• Mar 21, 2027 @ 7:00 AM CDT: Flight departure LIT (UA4458) ➔ IAH (UA7937 / NH113) ➔ HND.\n• Pending: Coordinate Universal Studios Japan (USJ) ticket purchase with host Peter.";
     let preTripBriefings = [
-      "Hotel Groove Shinjuku sits in Tokyu Kabukicho Tower — airport limo buses & 24h food are steps from the lobby.",
-      "Digital Suica in Apple Wallet lets you tap straight through Tokyo subways, JR trains, and vending machines.",
+      "Reload Digital Suica in Apple Wallet using Mastercard or Amex — foreign Visa cards often fail.",
+      "Keep ~¥10,000 (~$65–$70) cash handy for temple entries, coin lockers & small Ni-chome bar covers.",
+      "Public street trash cans are rare in Japan — pack small trash bags in your sling pack for wrappers.",
+      "Tokyo escalators: stand on the left. Osaka escalators: stand on the right. Phones silent on trains.",
+      "Hotel Groove Shinjuku sits inside Tokyu Kabukicho Tower — airport limo buses & 24h food steps away.",
       "On Feb 28, SmartEX opens seats for your Mar 31 Nozomi train — pick a rear-row seat for oversized luggage.",
       "Tour luggage is forwarded Tokyo ➔ Kyoto on Mar 26 so you ride the 185 mph bullet train hands-free.",
-      "Japan's Nov 2026 tax-free rule: keep receipts & sealed goods to claim your refund at Narita Terminal 1.",
-      "Universal Studios Japan (Mar 30) includes Super Nintendo World and Donkey Kong Country with host Peter.",
-      "Osaka locals say 'Ookini' for thank you — you'll spend 3 nights at voco Osaka Central near Dotonbori.",
-      "Buffer night PIN 8611 is saved for Premier Hotel -CABIN- Shinjuku (Mar 22), just 300m north of Groove."
+      "Japan's Nov 2026 tax-free rule: keep receipts & sealed goods to claim your refund at Narita Terminal 1."
     ];
     let dayIndex = Math.floor(now.getTime() / 86400000) % preTripBriefings.length;
     return {
@@ -1638,6 +1738,7 @@ Traveler Profile & Rules from Master Hub:
       weather: "63°F • Clear",
       activity: localMilestone ? ("Next action: " + localMilestone.text) : "Next action: Dec 22 $3,224 tour installment.",
       tip: preTripBriefings[dayIndex],
+      phrase: selectedDocPhrase || undefined,
       products: localProducts,
       activeMilestone: localMilestone,
       customPlaces: dynamicCustomPlaces,
@@ -1648,26 +1749,7 @@ Traveler Profile & Rules from Master Hub:
           category: "Upcoming Deadlines & Actions",
           content: deadlinesContent
         },
-        {
-          icon: "♨️",
-          category: "Tattoo & Onsen Protocol",
-          content: "• Tattoos remain strictly prohibited at most Japanese public onsens and municipal gyms.\n• For your left leg Tactics Ogre piece, order high-quality water-resistant skin-toned cover tape or compression calf sleeves before departure.\n• When in Hakone or traditional ryokans, look into reserving a private bath (kashikiri onsen) to relax without restriction."
-        },
-        {
-          icon: "🍵",
-          category: "Zero-Alcohol & High-Protein Fuel",
-          content: "• Izakayas & Group Dinners: Confidently order non-alcoholic staples: 「烏龍茶をお願いします」(Uron-cha o onegaishimasu - Oolong tea, please) or Ryokucha (green tea).\n• Conbini Protein Staples: 7-Eleven, Lawson, and FamilyMart stock pre-cooked Salad Chicken (20-25g protein), boiled eggs (yudetamago), edamame, and protein yogurt drinks.\n• Dining: Yakitori (chicken skewers, shio/salt seasoned), sashimi, and wagyu yakiniku."
-        },
-        {
-          icon: "👟",
-          category: "Footwear & High-Step Endurance",
-          content: "• Expect 18,000 to 25,000 steps daily across Tokyo, Kyoto, and Nara.\n• Your Brooks Glycerin 23s are ideal for concrete transit walking.\n• Indoor Etiquette: You will take shoes off frequently (temples, fitting rooms, traditional restaurants). Practice easy slip-on/slip-off transitions or use elastic lock laces."
-        },
-        {
-          icon: "🚅",
-          category: "Transit & Shinkansen Luggage",
-          content: "• Mar 26 (Tokyo ➔ Kyoto): Nozomi No. 23 (10:12 AM) is booked and handled for the entire group by SideQuests.\n• Mar 28 (Kyoto ➔ Nara ➔ Osaka): Handled via private chartered group coach bus.\n• Mar 31 (Shin-Osaka ➔ Shinagawa ➔ NRT): 9:15 AM – 11:30 AM Nozomi Shinkansen (book Feb 28 on SmartEX with oversized baggage seat), then JR Narita Express (N'EX, ~11:50 AM – 12:55 PM) direct to Narita Terminal 1.\n• Local Transit: Tap digital Suica / ICOCA in Apple Wallet for all subways and JR lines."
-        }
+        ...activeSec5Cards
       ]
     };
   }
@@ -1796,6 +1878,12 @@ Traveler Profile & Rules from Master Hub:
       { icon: "✈️", category: "Live Flight Schedule (" + liveHub.confirmation + ")", content: liveHub.flights.map(f => "• " + f.leg + ": " + f.details).join("\n") + "\n• eTicket: " + liveHub.eTicket },
       ...selectedDay.expandedIntel
     ];
+  }
+  if (!selectedDay.phrase && selectedDocPhrase) {
+    selectedDay.phrase = selectedDocPhrase;
+  }
+  if (activeSec5Cards && activeSec5Cards.length > 0) {
+    selectedDay.expandedIntel = [...selectedDay.expandedIntel, ...activeSec5Cards];
   }
   return selectedDay;
 }
