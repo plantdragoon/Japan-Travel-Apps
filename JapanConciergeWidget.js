@@ -24,6 +24,65 @@ function toBrowserUrl(url) {
   return url;
 }
 
+// Materia UI (bruceblay/materia-ui) Sprite Icons — cached locally for offline Japan use
+const MATERIA_SPRITE_BASE = "https://raw.githubusercontent.com/bruceblay/materia-ui/main/packages/css/sprites/";
+const MATERIA_SPRITE_FILES = {
+  magic: "orb-magic.png",
+  support: "orb-support.png",
+  command: "orb-command.png",
+  independent: "orb-independent.png",
+  summon: "orb-summon.png",
+  hand: "hand.png"
+};
+
+async function loadMateriaAssets() {
+  let images = {};
+  let dataUris = {};
+  let fm = null;
+  let dir = "";
+  try {
+    fm = FileManager.local();
+    dir = fm.documentsDirectory();
+  } catch (e) {}
+
+  await Promise.all(Object.keys(MATERIA_SPRITE_FILES).map(async (key) => {
+    let file = MATERIA_SPRITE_FILES[key];
+    let remoteUrl = MATERIA_SPRITE_BASE + file;
+    let cachePath = (fm && dir) ? fm.joinPath(dir, "materia_sprite_" + file) : "";
+    let data = null;
+
+    try {
+      if (fm && cachePath && fm.fileExists(cachePath)) {
+        data = fm.read(cachePath);
+      } else {
+        let req = new Request(remoteUrl);
+        req.timeoutInterval = 3;
+        let fetched = await req.load();
+        if (fetched && fetched.getBytes().length > 100) {
+          data = fetched;
+          if (fm && cachePath) fm.write(cachePath, fetched);
+        }
+      }
+      if (data) {
+        images[key] = Image.fromData(data);
+        dataUris[key] = "data:image/png;base64," + data.toBase64String();
+      } else {
+        dataUris[key] = remoteUrl;
+      }
+    } catch (e) {
+      dataUris[key] = remoteUrl;
+    }
+  }));
+
+  return { images, dataUris };
+}
+
+function materiaIconHtml(dataUris, key, size = 18, widthOverride = null) {
+  let src = (dataUris && dataUris[key]) ? dataUris[key] : (MATERIA_SPRITE_BASE + (MATERIA_SPRITE_FILES[key] || "orb-magic.png"));
+  let w = widthOverride || size;
+  return `<img src="${src}" width="${w}" height="${size}" alt="" style="image-rendering: pixelated; vertical-align: middle; flex-shrink: 0; filter: drop-shadow(1px 1px 0 #000);" />`;
+}
+
 // -------------------------------------------------------------
 // BASELINE STATIC FALLBACKS (Used ONLY when offline or network fails)
 // -------------------------------------------------------------
@@ -151,9 +210,10 @@ async function makeWidget() {
   bg.locations = [0, 0.48, 1];
   bg.colors = [new Color("#0052B4"), new Color("#001E6C"), new Color("#02082E")];
   w.backgroundGradient = bg;
-  w.setPadding(18, 16, 16, 16);
+  w.setPadding(16, 16, 15, 16);
 
-  let [info, yen] = await Promise.all([loadItinerary(), fetchYen()]);
+  let [info, yen, assets] = await Promise.all([loadItinerary(), fetchYen(), loadMateriaAssets()]);
+  let icons = assets.images || {};
   let hr = now.getHours();
 
   // 1. Dynamic Milestone Ticker (Calculated from Section 1 of Doc)
@@ -180,11 +240,11 @@ async function makeWidget() {
   let hLeft = hRow.addStack();
   hLeft.layoutVertically();
   let cityTxt = hLeft.addText((info.city || "Tokyo").toUpperCase());
-  cityTxt.font = Font.heavySystemFont(17);
+  cityTxt.font = Font.heavySystemFont(18);
   cityTxt.textColor = Color.white();
 
   let subTxt = hLeft.addText(info.day || "SideQuests Japan 2027");
-  subTxt.font = Font.semiboldSystemFont(10);
+  subTxt.font = Font.semiboldSystemFont(10.5);
   subTxt.textColor = new Color("#67e8f9");
 
   hRow.addSpacer();
@@ -196,28 +256,35 @@ async function makeWidget() {
   wTxt.textColor = new Color("#ffe066");
   wTxt.rightAlignText();
 
-  let clkTxt = hRight.addText("TYO " + tyo + "  •  LIT " + lit);
-  clkTxt.font = Font.mediumSystemFont(9.5);
+  let clkTxt = hRight.addText("TYO " + tyo + "  •  Home " + lit);
+  clkTxt.font = Font.mediumSystemFont(10);
   clkTxt.textColor = new Color("#dce8ff");
   clkTxt.rightAlignText();
 
-  w.addSpacer(10);
+  w.addSpacer(9);
 
-  // Milestone Countdown Banner (Dynamic from Section 1)
+  // Next Deadline Banner (Command Materia Orb)
   if (ms) {
     let mBox = w.addStack();
     mBox.layoutHorizontally();
-    mBox.backgroundColor = new Color("#03103d", 0.9);
+    mBox.centerAlignContent();
+    mBox.backgroundColor = new Color("#03103d", 0.92);
     mBox.borderWidth = 1.25;
     mBox.borderColor = new Color("#d6e4ff", 0.65);
     mBox.cornerRadius = 5;
-    mBox.setPadding(5, 9, 5, 9);
+    mBox.setPadding(6, 9, 6, 9);
 
-    let mDot = mBox.addText("⏳ ");
-    mDot.font = Font.systemFont(8);
+    if (icons.command) {
+      let mOrb = mBox.addImage(icons.command);
+      mOrb.imageSize = new Size(13, 13);
+      mBox.addSpacer(6);
+    } else {
+      let mDot = mBox.addText("⏳ ");
+      mDot.font = Font.systemFont(9);
+    }
 
     let mText = mBox.addText(ms.text);
-    mText.font = Font.boldSystemFont(9);
+    mText.font = Font.boldSystemFont(9.5);
     mText.textColor = new Color("#dce8ff");
     mText.lineLimit = 1;
     mText.minimumScaleFactor = 0.8;
@@ -225,90 +292,110 @@ async function makeWidget() {
     mBox.addSpacer();
 
     let mBadge = mBox.addText(ms.days > 0 ? (ms.days + "d left") : "Today");
-    mBadge.font = Font.heavySystemFont(9);
+    mBadge.font = Font.heavySystemFont(9.5);
     mBadge.textColor = new Color("#ffe066");
 
-    w.addSpacer(10);
+    w.addSpacer(9);
   }
 
-  // Schedule Focus Card
+  // Schedule Focus Card (Magic Materia Orb)
   let fBox = w.addStack();
   fBox.layoutVertically();
   fBox.backgroundColor = new Color("#041654", 0.92);
   fBox.borderWidth = 1.5;
   fBox.borderColor = new Color("#d6e4ff", 0.78);
-  fBox.cornerRadius = 5;
-  fBox.setPadding(10, 12, 10, 12);
+  fBox.cornerRadius = 6;
+  fBox.setPadding(9, 11, 9, 11);
   fBox.url = toBrowserUrl(DOC_URL);
 
   let fTop = fBox.addStack();
   fTop.layoutHorizontally();
-  let fDot = fTop.addText("● ");
-  fDot.font = Font.boldSystemFont(9);
-  fDot.textColor = new Color("#67e8f9");
-  let fLabel = fTop.addText("SCHEDULE FOCUS");
-  fLabel.font = Font.heavySystemFont(8);
-  fLabel.textColor = new Color("#67e8f9");
+  fTop.centerAlignContent();
+  if (icons.magic) {
+    let fOrb = fTop.addImage(icons.magic);
+    fOrb.imageSize = new Size(12, 12);
+    fTop.addSpacer(6);
+  } else {
+    let fDot = fTop.addText("● ");
+    fDot.font = Font.boldSystemFont(9);
+    fDot.textColor = new Color("#6ee7b7");
+  }
+  let fLabel = fTop.addText("TODAY'S SCHEDULE");
+  fLabel.font = Font.heavySystemFont(8.5);
+  fLabel.textColor = new Color("#6ee7b7");
 
   fTop.addSpacer();
 
-  let fDocLink = fTop.addText("Master Hub ↗");
-  fDocLink.font = Font.boldSystemFont(8);
+  let fDocLink = fTop.addText("Doc ↗");
+  fDocLink.font = Font.boldSystemFont(8.5);
   fDocLink.textColor = new Color("#ffe066");
 
   fBox.addSpacer(3);
 
   let fMain = fBox.addText(info.activity);
-  fMain.font = Font.systemFont(10.5);
+  fMain.font = Font.systemFont(11);
   fMain.textColor = Color.white();
   fMain.lineLimit = 3;
   fMain.minimumScaleFactor = 0.85;
 
-  w.addSpacer(10);
+  w.addSpacer(9);
 
-  // Gemini Intel Card (Independent Materia Violet Accent Window)
+  // Gemini Intel Card (Independent Violet Materia Orb + FF7 Glove Cursor)
   let aBox = w.addStack();
   aBox.layoutVertically();
-  aBox.backgroundColor = new Color("#290e5c", 0.92);
+  aBox.backgroundColor = new Color("#290e5c", 0.94);
   aBox.borderWidth = 1.5;
   aBox.borderColor = new Color("#d6e4ff", 0.82);
-  aBox.cornerRadius = 5;
-  aBox.setPadding(10, 12, 10, 12);
+  aBox.cornerRadius = 6;
+  aBox.setPadding(9, 11, 9, 11);
   aBox.url = baseRun ? (baseRun + sep + "action=intel") : toBrowserUrl(DOC_URL);
 
   let aTop = aBox.addStack();
   aTop.layoutHorizontally();
-  let aSparkle = aTop.addText("✦ ");
-  aSparkle.font = Font.boldSystemFont(9);
-  aSparkle.textColor = new Color("#ffe066");
-  let aLabel = aTop.addText("GEMINI CONCIERGE INTEL");
-  aLabel.font = Font.heavySystemFont(8);
+  aTop.centerAlignContent();
+  if (icons.independent) {
+    let aOrb = aTop.addImage(icons.independent);
+    aOrb.imageSize = new Size(12, 12);
+    aTop.addSpacer(6);
+  } else {
+    let aSparkle = aTop.addText("✦ ");
+    aSparkle.font = Font.boldSystemFont(9);
+    aSparkle.textColor = new Color("#ffe066");
+  }
+  let aLabel = aTop.addText("CONCIERGE INTEL");
+  aLabel.font = Font.heavySystemFont(8.5);
   aLabel.textColor = new Color("#ffe066");
 
   aTop.addSpacer();
 
-  let aExpand = aTop.addText("Tap to Expand ↗");
-  aExpand.font = Font.boldSystemFont(8);
+  if (icons.hand) {
+    let aHand = aTop.addImage(icons.hand);
+    aHand.imageSize = new Size(16, 10);
+    aTop.addSpacer(4);
+  }
+  let aExpand = aTop.addText("Open Hub ↗");
+  aExpand.font = Font.boldSystemFont(8.5);
   aExpand.textColor = new Color("#67e8f9");
 
   aBox.addSpacer(3);
 
   let aTip = aBox.addText(info.tip);
-  aTip.font = Font.mediumSystemFont(10.5);
+  aTip.font = Font.mediumSystemFont(11);
   aTip.textColor = Color.white();
   aTip.lineLimit = 3;
   aTip.minimumScaleFactor = 0.85;
 
-  w.addSpacer(10);
+  w.addSpacer(9);
 
-  // Contextual Japanese Phrase of the Day / Hour
+  // Japanese Phrase Strip (Support Materia Orb)
   let pBox = w.addStack();
   pBox.layoutHorizontally();
+  pBox.centerAlignContent();
   pBox.backgroundColor = new Color("#03103d", 0.92);
   pBox.borderWidth = 1.25;
   pBox.borderColor = new Color("#d6e4ff", 0.65);
-  pBox.cornerRadius = 5;
-  pBox.setPadding(9, 11, 9, 11);
+  pBox.cornerRadius = 6;
+  pBox.setPadding(8, 11, 8, 11);
   pBox.url = toBrowserUrl("https://translate.google.com/?sl=ja&tl=en&text=" + encodeURIComponent(jp) + "&op=translate");
 
   let pLeft = pBox.addStack();
@@ -316,31 +403,33 @@ async function makeWidget() {
 
   let pTop = pLeft.addStack();
   pTop.layoutHorizontally();
-  let pHeader = pTop.addText("PHRASE (" + phraseTag.toUpperCase() + ")");
+  pTop.centerAlignContent();
+  if (icons.support) {
+    let pOrb = pTop.addImage(icons.support);
+    pOrb.imageSize = new Size(11, 11);
+    pTop.addSpacer(5);
+  }
+  let pHeader = pTop.addText("PHRASE (" + phraseTag.toUpperCase() + ") • Listen 🔊");
   pHeader.font = Font.heavySystemFont(8);
   pHeader.textColor = new Color("#67e8f9");
-  pTop.addSpacer(6);
-  let pAudio = pTop.addText("•  Listen 🔊");
-  pAudio.font = Font.boldSystemFont(8);
-  pAudio.textColor = new Color("#ffe066");
 
   pLeft.addSpacer(2);
 
   let pText = pLeft.addText(jp + "  (" + rom + ")");
-  pText.font = Font.boldSystemFont(10.5);
+  pText.font = Font.boldSystemFont(11);
   pText.textColor = Color.white();
   pText.minimumScaleFactor = 0.85;
 
   pBox.addSpacer();
 
   let pMean = pBox.addText("“" + en + "”");
-  pMean.font = Font.semiboldSystemFont(9.5);
+  pMean.font = Font.semiboldSystemFont(10);
   pMean.textColor = new Color("#ffe066");
   pMean.minimumScaleFactor = 0.85;
 
-  w.addSpacer(12);
+  w.addSpacer(10);
 
-  // Action Buttons (FF7 Command Row)
+  // Action Buttons (Streamlined Command Row)
   let row = w.addStack();
   row.layoutHorizontally();
 
@@ -348,12 +437,12 @@ async function makeWidget() {
   btnTaxi.backgroundColor = new Color("#041654");
   btnTaxi.borderWidth = 1.5;
   btnTaxi.borderColor = new Color("#d6e4ff", 0.8);
-  btnTaxi.cornerRadius = 5;
-  btnTaxi.setPadding(7, 11, 7, 11);
+  btnTaxi.cornerRadius = 6;
+  btnTaxi.setPadding(8, 12, 8, 12);
   btnTaxi.url = baseRun ? (baseRun + sep + "action=taxi") : toBrowserUrl(DOC_URL);
 
-  let tTxt = btnTaxi.addText("🚕 Taxi Card");
-  tTxt.font = Font.boldSystemFont(9);
+  let tTxt = btnTaxi.addText("🚕 Taxi");
+  tTxt.font = Font.boldSystemFont(10);
   tTxt.textColor = Color.white();
 
   row.addSpacer();
@@ -362,11 +451,11 @@ async function makeWidget() {
   btnWallet.backgroundColor = new Color("#003e9e");
   btnWallet.borderWidth = 1.5;
   btnWallet.borderColor = new Color("#d6e4ff", 0.8);
-  btnWallet.cornerRadius = 5;
-  btnWallet.setPadding(7, 11, 7, 11);
+  btnWallet.cornerRadius = 6;
+  btnWallet.setPadding(8, 12, 8, 12);
   btnWallet.url = "shoebox://";
-  let wBtn = btnWallet.addText("💳 Suica / Transit");
-  wBtn.font = Font.boldSystemFont(9);
+  let wBtn = btnWallet.addText("💳 Suica");
+  wBtn.font = Font.boldSystemFont(10);
   wBtn.textColor = new Color("#67e8f9");
 
   row.addSpacer();
@@ -375,11 +464,11 @@ async function makeWidget() {
   btnYen.backgroundColor = new Color("#4d3303", 0.92);
   btnYen.borderWidth = 1.5;
   btnYen.borderColor = new Color("#ffe066", 0.82);
-  btnYen.cornerRadius = 5;
-  btnYen.setPadding(7, 11, 7, 11);
+  btnYen.cornerRadius = 6;
+  btnYen.setPadding(8, 12, 8, 12);
   btnYen.url = baseRun ? (baseRun + sep + "action=converter") : toBrowserUrl("https://www.google.com/search?q=1000+jpy+to+usd");
   let yTxt = btnYen.addText("💴 " + yen);
-  yTxt.font = Font.boldSystemFont(9);
+  yTxt.font = Font.boldSystemFont(10);
   yTxt.textColor = new Color("#ffe066");
 
   return w;
@@ -653,7 +742,7 @@ function parseEmergencyHubFromDoc(rawTxt) {
 }
 
 // -------------------------------------------------------------
-// EXPANDED MODAL SHEET: INTEL, GEAR, ACTIONS & EMERGENCY HUB
+// EXPANDED MODAL SHEET: SIMPLIFIED CONCIERGE HUB + MATERIA SPRITES
 // -------------------------------------------------------------
 async function showIntel(info, yen) {
   let wv = new WebView();
@@ -670,7 +759,8 @@ async function showIntel(info, yen) {
     return true;
   };
 
-  let hub = parseEmergencyHubFromDoc(info.rawDocText);
+  let [hub, assets] = [parseEmergencyHubFromDoc(info.rawDocText), await loadMateriaAssets()];
+  let dataUris = assets.dataUris || {};
 
   // Dynamic products list extracted live from Google Doc
   let productsList = (info.products && Array.isArray(info.products) && info.products.length > 0)
@@ -684,7 +774,7 @@ async function showIntel(info, yen) {
   let productsHtml = productsList.map(p => {
     let targetUrl = p.url || `https://www.google.com/search?q=${encodeURIComponent(p.name + " buy online")}`;
     let priceBadge = p.price ? `<span class="product-price">${p.price}</span>` : "";
-    let subDesc = (p.category ? p.category : "Planned Purchase") + (p.note ? ` • ${p.note}` : "");
+    let subDesc = (p.category ? p.category : "Gear") + (p.note ? ` • ${p.note}` : "");
 
     return `
       <div class="product-item">
@@ -695,18 +785,25 @@ async function showIntel(info, yen) {
           </div>
           <div class="product-desc">${subDesc}</div>
         </div>
-        <a class="product-btn" href="${toBrowserUrl(targetUrl)}">Buy</a>
+        <a class="product-btn" href="${toBrowserUrl(targetUrl)}">Buy ↗</a>
       </div>
     `;
   }).join("");
 
   let sections = (info.expandedIntel && Array.isArray(info.expandedIntel) && info.expandedIntel.length > 0)
     ? info.expandedIntel
-    : [
-        { icon: "💡", category: "Concierge Intel", content: info.tip || "Check your Master Hub for complete daily updates." }
-      ];
+    : [{ category: "Concierge Intel", content: info.tip || "Check your Master Hub for complete daily updates." }];
 
-  let sectionsHtml = sections.map(s => {
+  function pickOrbKey(cat) {
+    let c = (cat || "").toLowerCase();
+    if (c.includes("deadline") || c.includes("action") || c.includes("schedule") || c.includes("itinerary")) return "magic";
+    if (c.includes("flight") || c.includes("emergency")) return "summon";
+    if (c.includes("transit") || c.includes("shinkansen") || c.includes("footwear") || c.includes("arrival")) return "support";
+    if (c.includes("fuel") || c.includes("gear") || c.includes("tax")) return "command";
+    return "independent";
+  }
+
+  let sectionsHtml = sections.map((s, idx) => {
     let formattedContent = (s.content || "")
       .split("\n")
       .map(line => line.trim())
@@ -721,19 +818,25 @@ async function showIntel(info, yen) {
       .join("");
 
     if (formattedContent.includes("<li>")) {
-      formattedContent = `<ul style="margin: 6px 0; padding-left: 18px;">${formattedContent}</ul>`;
+      formattedContent = `<ul style="margin: 6px 0; padding-left: 20px;">${formattedContent}</ul>`;
     }
 
+    let orbKey = pickOrbKey(s.category);
+    let isOpen = idx === 0 ? " open" : "";
+
     return `
-      <div class="card">
-        <div class="card-header">
-          <span class="card-icon">${s.icon || "✦"}</span>
-          <span class="card-title">${s.category || "Intel"}</span>
-        </div>
+      <details class="card-acc"${isOpen}>
+        <summary class="card-summary">
+          <div class="summary-left">
+            ${materiaIconHtml(dataUris, orbKey, 18)}
+            <span class="card-title">${s.category || "Intel"}</span>
+          </div>
+          <span class="chevron">▾</span>
+        </summary>
         <div class="card-body">
           ${formattedContent}
         </div>
-      </div>
+      </details>
     `;
   }).join("");
 
@@ -750,76 +853,104 @@ async function showIntel(info, yen) {
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-      <title>Gemini Concierge Intel</title>
+      <title>Japan Concierge Hub</title>
       <style>
         :root { color-scheme: dark; }
+        * { box-sizing: border-box; }
         body {
           margin: 0;
-          padding: 20px 18px 48px 18px;
+          padding: 20px 16px 48px 16px;
           background: #04060e radial-gradient(ellipse 85% 45% at 50% 0%, rgba(168, 85, 247, 0.16), rgba(0, 72, 180, 0.16), transparent 72%) no-repeat;
           color: #ffffff;
-          font-family: -apple-system, BlinkMacSystemFont, "Chakra Petch", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+          font-size: 16px;
+          line-height: 1.5;
+          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
           -webkit-font-smoothing: antialiased;
         }
-        .header { margin-bottom: 20px; }
+        .header { margin-bottom: 18px; }
         .badge-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
         .badge {
-          display: inline-flex; align-items: center; background: linear-gradient(155deg, #5b28a8 0%, #2e1065 100%);
-          color: #ffe066; border: 1.5px solid #d6e4ff; border-radius: 5px;
-          padding: 4px 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
+          display: inline-flex; align-items: center; gap: 7px;
+          background: linear-gradient(155deg, #5b28a8 0%, #2e1065 100%);
+          color: #ffe066; border: 1.5px solid #d6e4ff; border-radius: 6px;
+          padding: 5px 11px; font-size: 13px; font-weight: 800; letter-spacing: 0.4px;
           text-shadow: 1.5px 1.5px 0 #000;
         }
         .weather-pill {
           background: linear-gradient(160deg, rgba(0, 42, 130, 0.92), rgba(0, 12, 58, 0.96));
-          color: #67e8f9; border: 1px solid rgba(214, 228, 255, 0.55); border-radius: 5px;
-          padding: 3px 8px; font-size: 11px; font-weight: 700;
+          color: #67e8f9; border: 1px solid rgba(214, 228, 255, 0.55); border-radius: 6px;
+          padding: 4px 10px; font-size: 13px; font-weight: 700;
         }
-        .city-title { font-size: 26px; font-weight: 800; letter-spacing: 0.02em; margin: 0 0 4px 0; color: #ffffff; text-shadow: 2px 2px 0 #000; }
-        .subtitle { font-size: 13px; font-weight: 600; color: #67e8f9; margin: 0; text-shadow: 1.5px 1.5px 0 #000; }
+        .city-title { font-size: 28px; font-weight: 800; margin: 0 0 4px 0; color: #ffffff; text-shadow: 2px 2px 0 #000; }
+        .subtitle { font-size: 15px; font-weight: 600; color: #67e8f9; margin: 0; text-shadow: 1.5px 1.5px 0 #000; }
         .hero-card {
           background: linear-gradient(145deg, #5b28a8 0%, #2e1065 55%, #100429 100%);
-          border: 2px solid #d6e4ff; border-radius: 6px; padding: 14px 16px; margin-bottom: 20px;
+          border: 2px solid #d6e4ff; border-radius: 8px; padding: 16px; margin-bottom: 16px;
           box-shadow: inset 0 0 0 2px rgba(16, 4, 41, 0.88), 0 6px 18px rgba(0,0,0,0.55);
         }
-        .hero-title { font-size: 11px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: #ffe066; margin-bottom: 6px; text-shadow: 1.5px 1.5px 0 #000; }
-        .hero-body { font-size: 14px; line-height: 1.45; font-weight: 600; color: #ffffff; }
-        .card {
-          background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
-          border: 2px solid #d6e4ff; border-radius: 6px; padding: 14px 16px; margin-bottom: 14px;
-          box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 18px rgba(0, 0, 0, 0.55);
+        .hero-title {
+          display: flex; align-items: center; gap: 8px;
+          font-size: 13px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;
+          color: #ffe066; margin-bottom: 8px; text-shadow: 1.5px 1.5px 0 #000;
         }
-        .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; border-bottom: 1px solid rgba(214, 228, 255, 0.22); padding-bottom: 8px; }
-        .card-icon { font-size: 17px; }
-        .card-title { font-size: 13px; font-weight: 700; letter-spacing: 0.05em; color: #67e8f9; text-transform: uppercase; text-shadow: 1.5px 1.5px 0 #000; }
-        .card-body { font-size: 13px; line-height: 1.5; color: #dce8ff; }
-        .card-body ul { margin: 0; padding-left: 18px; }
-        .card-body li { margin-bottom: 6px; }
-        .product-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid rgba(214, 228, 255, 0.16); }
+        .hero-body { font-size: 16px; line-height: 1.5; font-weight: 600; color: #ffffff; }
+        .card-acc {
+          background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
+          border: 2px solid #d6e4ff; border-radius: 8px; margin-bottom: 12px;
+          box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 16px rgba(0, 0, 0, 0.55);
+          overflow: hidden;
+        }
+        .card-summary {
+          list-style: none; cursor: pointer;
+          display: flex; align-items: center; justify-content: space-between; gap: 10px;
+          padding: 14px 16px; min-height: 52px;
+        }
+        .card-summary::-webkit-details-marker { display: none; }
+        .summary-left { display: flex; align-items: center; gap: 10px; flex: 1; }
+        .card-title { font-size: 15px; font-weight: 800; letter-spacing: 0.03em; color: #67e8f9; text-shadow: 1.5px 1.5px 0 #000; }
+        .chevron { font-size: 18px; color: #ffe066; transition: transform 0.18s ease; }
+        details[open] .chevron { transform: rotate(180deg); }
+        .card-body {
+          padding: 0 16px 16px 16px; font-size: 15px; line-height: 1.55; color: #e2e8f0;
+          border-top: 1px solid rgba(214, 228, 255, 0.22); padding-top: 12px;
+        }
+        .card-body li { margin-bottom: 8px; }
+        .product-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid rgba(214, 228, 255, 0.16); }
         .product-item:last-child { border-bottom: none; padding-bottom: 2px; }
-        .product-info { flex: 1; padding-right: 12px; }
-        .product-name { font-size: 13px; font-weight: 700; color: #ffffff; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-        .product-price { font-size: 11px; font-weight: 700; color: #ffe066; background: rgba(120, 72, 0, 0.35); border: 1px solid rgba(255, 224, 102, 0.45); padding: 1px 6px; border-radius: 4px; }
-        .product-desc { font-size: 11px; color: #9eb8e8; margin-top: 2px; line-height: 1.35; }
-        .product-btn { background: linear-gradient(160deg, rgba(0, 42, 130, 0.94), rgba(0, 12, 58, 0.96)); color: #67e8f9; border: 1px solid #d6e4ff; border-radius: 4px; padding: 6px 11px; font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; text-shadow: 1px 1px 0 #000; }
-        .emergency-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-        .emerg-btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; border-radius: 5px; font-size: 11px; font-weight: 700; text-decoration: none; text-align: center; text-shadow: 1.5px 1.5px 0 #000; }
+        .product-info { flex: 1; }
+        .product-name { font-size: 15px; font-weight: 700; color: #ffffff; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .product-price { font-size: 13px; font-weight: 700; color: #ffe066; background: rgba(120, 72, 0, 0.4); border: 1px solid rgba(255, 224, 102, 0.5); padding: 2px 7px; border-radius: 4px; }
+        .product-desc { font-size: 14px; color: #b8cef5; margin-top: 4px; line-height: 1.4; }
+        .product-btn {
+          background: linear-gradient(160deg, rgba(0, 42, 130, 0.94), rgba(0, 12, 58, 0.96));
+          color: #67e8f9; border: 1.5px solid #d6e4ff; border-radius: 6px;
+          padding: 10px 14px; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; text-shadow: 1px 1px 0 #000;
+        }
+        .emergency-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+        .emerg-btn {
+          display: flex; align-items: center; justify-content: center; gap: 6px;
+          padding: 12px; min-height: 48px; border-radius: 6px; font-size: 14px; font-weight: 700; text-decoration: none; text-align: center; text-shadow: 1.5px 1.5px 0 #000;
+        }
         .emerg-red { background: linear-gradient(160deg, #7f1d1d 0%, #3b080e 100%); border: 1.5px solid #ff8a95; color: #ff99a2; }
         .emerg-blue { background: linear-gradient(155deg, #0058c4 0%, #001f73 100%); border: 1.5px solid #d6e4ff; color: #67e8f9; }
-        .flight-row { padding: 6px 0; border-bottom: 1px solid rgba(214, 228, 255, 0.14); }
+        .flight-row { padding: 8px 0; border-bottom: 1px solid rgba(214, 228, 255, 0.14); }
         .flight-row:last-child { border-bottom: none; }
-        .flight-leg { font-size: 11px; font-weight: 700; color: #ffe066; }
-        .flight-details { font-size: 12px; color: #dce8ff; margin-top: 2px; }
-        .actions { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
-        .btn { display: block; text-align: center; padding: 13px 16px; border-radius: 5px; font-size: 14px; font-weight: 700; text-decoration: none; text-shadow: 1.5px 1.5px 0 #000; }
+        .flight-leg { font-size: 14px; font-weight: 800; color: #ffe066; }
+        .flight-details { font-size: 15px; color: #e2e8f0; margin-top: 2px; }
+        .actions { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
+        .btn {
+          display: flex; align-items: center; justify-content: center; gap: 8px;
+          min-height: 50px; padding: 13px 16px; border-radius: 6px; font-size: 16px; font-weight: 700; text-decoration: none; text-shadow: 1.5px 1.5px 0 #000;
+        }
         .btn-primary { background: linear-gradient(145deg, #0066db 0%, #002a8f 100%); color: #ffe066; border: 1.5px solid #d6e4ff; }
         .btn-secondary { background: linear-gradient(155deg, #0058c4 0%, #002382 100%); color: #67e8f9; border: 1.5px solid #d6e4ff; }
-        .footer-note { text-align: center; font-size: 11px; color: #9eb8e8; margin-top: 24px; }
+        .footer-note { text-align: center; font-size: 13px; color: #9eb8e8; margin-top: 22px; }
       </style>
     </head>
     <body>
       <div class="header">
         <div class="badge-row">
-          <span class="badge">✦ Gemini Concierge Intel</span>
+          <span class="badge">${materiaIconHtml(dataUris, "independent", 16)} Concierge Intel</span>
           <span class="weather-pill">${info.weather || "Japan 2027"}</span>
           ${yen ? `<span class="weather-pill">${yen}</span>` : ""}
         </div>
@@ -828,52 +959,57 @@ async function showIntel(info, yen) {
       </div>
 
       <div class="hero-card">
-        <div class="hero-title">✦ Executive Headline</div>
+        <div class="hero-title">${materiaIconHtml(dataUris, "independent", 16)} Quick Tip</div>
         <div class="hero-body">${info.tip}</div>
-      </div>
-
-      <!-- Emergency, Insurance & Flight Logistics Card (Direct from Section 2) -->
-      <div class="card" style="border-color: rgba(239, 68, 68, 0.35);">
-        <div class="card-header">
-          <span class="card-icon">🚨</span>
-          <span class="card-title" style="color: #fca5a5;">Flight & Emergency Hub (Doc Section 2)</span>
-        </div>
-        <div class="card-body">
-          <div style="font-size: 12px; margin-bottom: 6px;">
-            <strong>Policy:</strong> ${hub.policy} (${hub.coverage})<br>
-            <strong>Conf:</strong> <span style="color: #67e8f9; font-family: monospace;">${hub.confirmation}</span><br>
-            <strong>eTicket:</strong> <span style="color: #ffd166; font-family: monospace; font-size: 13px;">${hub.eTicket}</span> (${hub.passenger})
-          </div>
-          <div class="emergency-grid">
-            <a class="emerg-btn emerg-red" href="tel:${hub.hotline.replace(/[^0-9+]/g, '')}">📞 Call 24/7 Hotline</a>
-            <a class="emerg-btn emerg-blue" href="${toBrowserUrl(hub.claimUrl)}">📋 File Claim (Online)</a>
-          </div>
-          <div style="margin-top: 10px; font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase;">Flight Schedule:</div>
-          ${flightsHtml}
-        </div>
-      </div>
-
-      <!-- Dynamic Planned Purchases Section Synced Live from Google Doc Section 4 -->
-      <div class="card">
-        <div class="card-header">
-          <span class="card-icon">🛍️</span>
-          <span class="card-title">Planned Gear & Purchases (${productsList.length} Items Synced)</span>
-        </div>
-        <div class="card-body">
-          ${productsHtml}
-        </div>
       </div>
 
       ${sectionsHtml}
 
+      <!-- Flights & Emergency Insurance Hub (Summon Materia Orb) -->
+      <details class="card-acc" style="border-color: rgba(255, 138, 149, 0.7);">
+        <summary class="card-summary">
+          <div class="summary-left">
+            ${materiaIconHtml(dataUris, "summon", 18)}
+            <span class="card-title" style="color: #fca5a5;">Flights &amp; Emergency Insurance</span>
+          </div>
+          <span class="chevron">▾</span>
+        </summary>
+        <div class="card-body">
+          <div style="font-size: 15px; margin-bottom: 8px; line-height: 1.6;">
+            <strong>Policy:</strong> ${hub.policy} (${hub.coverage})<br>
+            <strong>Conf:</strong> <span style="color: #67e8f9; font-family: monospace; font-weight: 700;">${hub.confirmation}</span><br>
+            <strong>eTicket:</strong> <span style="color: #ffd166; font-family: monospace;">${hub.eTicket}</span>
+          </div>
+          <div class="emergency-grid">
+            <a class="emerg-btn emerg-red" href="tel:${hub.hotline.replace(/[^0-9+]/g, '')}">📞 24/7 Hotline</a>
+            <a class="emerg-btn emerg-blue" href="${toBrowserUrl(hub.claimUrl)}">📋 File Claim</a>
+          </div>
+          <div style="margin-top: 14px; font-size: 13px; font-weight: 800; color: #94a3b8; text-transform: uppercase;">Flight Schedule:</div>
+          ${flightsHtml}
+        </div>
+      </details>
+
+      <!-- Planned Gear & Purchases (Command Materia Orb) -->
+      <details class="card-acc">
+        <summary class="card-summary">
+          <div class="summary-left">
+            ${materiaIconHtml(dataUris, "command", 18)}
+            <span class="card-title" style="color: #ffe066;">Planned Gear (${productsList.length} Items)</span>
+          </div>
+          <span class="chevron">▾</span>
+        </summary>
+        <div class="card-body">
+          ${productsHtml}
+        </div>
+      </details>
+
       <div class="actions">
-        <a class="btn btn-primary" href="${toBrowserUrl(DOC_URL)}">📖 Open Full Master Hub in Brave</a>
-        <a class="btn btn-secondary" href="https://maps.apple.com/?q=${encodeURIComponent((info.city || "Tokyo") + ", Japan")}">🗺️ Explore Destination in Apple Maps</a>
+        <a class="btn btn-primary" href="${toBrowserUrl(DOC_URL)}">${materiaIconHtml(dataUris, "hand", 15, 24)} Open Master Google Doc</a>
+        <a class="btn btn-secondary" href="https://maps.apple.com/?q=${encodeURIComponent((info.city || "Tokyo") + ", Japan")}">🗺️ Open ${(info.city || "Tokyo")} in Apple Maps</a>
       </div>
 
       <div class="footer-note">
-        Live Auto-Sync from Google Drive & Gemini 3.5<br>
-        Swipe down or tap Done to return to Home Screen
+        Auto-synced from Google Docs • Swipe down or tap Done to close.
       </div>
     </body>
     </html>
@@ -884,12 +1020,12 @@ async function showIntel(info, yen) {
 }
 
 // -------------------------------------------------------------
-// DYNAMIC TAXI DRIVER FLASHCARD & DESTINATION NAVIGATOR
+// DYNAMIC TAXI DRIVER FLASHCARD (FULL-SCREEN MATERIA CARD)
 // -------------------------------------------------------------
 async function showTaxi(info) {
   let a = new Alert();
-  a.title = "🚕 Japan Taxi & Hotel Flashcard";
-  a.message = "Tap your hotel or destination to show instructions in Japanese to your driver:";
+  a.title = "🚕 Japan Taxi Flashcards";
+  a.message = "Pick a hotel or spot to display big Japanese directions for your driver:";
 
   // Merge base locations with any dynamic custom places from Gemini or Doc
   let allPlaces = [...BASE_PLACES];
@@ -909,18 +1045,90 @@ async function showTaxi(info) {
     let p = allPlaces[pick];
     Pasteboard.copy(p[2] + " " + p[1]);
 
-    let card = new Alert();
-    card.title = "🚕 " + p[1];
-    card.message = `「${p[3]}」\n\n【住所】\n${p[2]}\n\n(Address copied to clipboard!)`;
-    card.addAction("Open in Apple Maps 🗺️");
-    card.addAction("Open in Google Maps 📍");
-    card.addCancelAction("Done");
-    let res = await card.presentAlert();
-    if (res === 0) {
-      Safari.open("https://maps.apple.com/?q=" + encodeURIComponent(p[4]));
-    } else if (res === 1) {
-      Safari.open(toBrowserUrl("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p[4])));
-    }
+    let assets = await loadMateriaAssets();
+    let dataUris = assets.dataUris || {};
+    let wv = new WebView();
+    wv.shouldAllowRequest = (req) => {
+      let url = req.url;
+      if (!url) return true;
+      if (url.startsWith("http://") || url.startsWith("https://")) {
+        Safari.open(toBrowserUrl(url));
+        return false;
+      } else if (url.startsWith("maps:")) {
+        Safari.open(url);
+        return false;
+      }
+      return true;
+    };
+
+    let html = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+        <title>Taxi Flashcard</title>
+        <style>
+          :root { color-scheme: dark; }
+          * { box-sizing: border-box; }
+          body {
+            margin: 0; padding: 24px 16px 40px 16px;
+            background: #04060e radial-gradient(ellipse 85% 45% at 50% 0%, rgba(56, 189, 248, 0.16), rgba(0, 72, 180, 0.18), transparent 72%) no-repeat;
+            color: #ffffff;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", sans-serif;
+          }
+          .badge {
+            display: inline-flex; align-items: center; gap: 7px;
+            background: linear-gradient(155deg, #0058c4 0%, #002382 100%);
+            color: #67e8f9; border: 1.5px solid #d6e4ff; border-radius: 6px;
+            padding: 5px 12px; font-size: 13px; font-weight: 800; margin-bottom: 12px;
+            text-shadow: 1.5px 1.5px 0 #000;
+          }
+          .card {
+            background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
+            border: 2.5px solid #d6e4ff; border-radius: 10px;
+            box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.92), 0 8px 24px rgba(0,0,0,0.6);
+            padding: 22px 18px; margin-bottom: 18px;
+          }
+          .eng-label { font-size: 15px; font-weight: 700; color: #9eb8e8; margin-bottom: 10px; }
+          .ja-title { font-size: 30px; font-weight: 900; color: #ffe066; line-height: 1.3; margin-bottom: 14px; text-shadow: 2px 2px 0 #000; }
+          .ja-phrase {
+            font-size: 22px; font-weight: 700; color: #ffffff;
+            background: rgba(3, 12, 48, 0.85); border: 1.5px solid rgba(214, 228, 255, 0.5);
+            border-radius: 8px; padding: 14px; margin-bottom: 14px; line-height: 1.45;
+          }
+          .ja-addr-label { font-size: 13px; font-weight: 800; color: #67e8f9; margin-bottom: 4px; }
+          .ja-addr { font-size: 19px; font-weight: 700; color: #e2e8f0; line-height: 1.5; }
+          .actions { display: flex; flex-direction: column; gap: 10px; }
+          .btn {
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            min-height: 50px; padding: 13px 16px; border-radius: 6px; font-size: 16px; font-weight: 700;
+            text-decoration: none; text-shadow: 1.5px 1.5px 0 #000;
+          }
+          .btn-blue { background: linear-gradient(145deg, #0066db 0%, #002a8f 100%); color: #67e8f9; border: 1.5px solid #d6e4ff; }
+          .btn-gold { background: linear-gradient(155deg, #0058c4 0%, #002382 100%); color: #ffe066; border: 1.5px solid #d6e4ff; }
+          .note { text-align: center; font-size: 13px; color: #9eb8e8; margin-top: 16px; }
+        </style>
+      </head>
+      <body>
+        <span class="badge">${materiaIconHtml(dataUris, "support", 16)} Show to Taxi Driver</span>
+        <div class="card">
+          <div class="eng-label">🚕 ${p[0]}</div>
+          <div class="ja-title">${p[1]}</div>
+          <div class="ja-phrase">「${p[3]}」</div>
+          <div class="ja-addr-label">住所 (ADDRESS)</div>
+          <div class="ja-addr">${p[2]}</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-blue" href="https://maps.apple.com/?q=${encodeURIComponent(p[4])}">🗺️ Open in Apple Maps</a>
+          <a class="btn btn-gold" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p[4])}">📍 Open in Google Maps</a>
+        </div>
+        <div class="note">Japanese address copied to clipboard • Swipe down or tap Done to close.</div>
+      </body>
+      </html>
+    `;
+    await wv.loadHTML(html);
+    await wv.present(false);
   }
 }
 
@@ -939,8 +1147,11 @@ async function showConverter(rate) {
     return true;
   };
 
+  let assets = await loadMateriaAssets();
+  let dataUris = assets.dataUris || {};
   let effectiveRate = (rate && !isNaN(rate) && rate > 50) ? rate : 155.0;
   let sample1k = (1000 / effectiveRate).toFixed(2);
+  let usdFmt = (y) => "$" + (y / effectiveRate).toFixed(2);
 
   let html = `
     <!DOCTYPE html>
@@ -954,87 +1165,79 @@ async function showConverter(rate) {
         * { box-sizing: border-box; }
         body {
           margin: 0;
-          padding: 20px 18px 40px 18px;
+          padding: 20px 16px 40px 16px;
           background: #04060e radial-gradient(ellipse 85% 45% at 50% 0%, rgba(245, 158, 11, 0.14), rgba(0, 72, 180, 0.16), transparent 72%) no-repeat;
           color: #ffffff;
-          font-family: -apple-system, BlinkMacSystemFont, "Chakra Petch", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
           -webkit-font-smoothing: antialiased;
         }
-        .header { text-align: center; margin-bottom: 20px; }
+        .header { text-align: center; margin-bottom: 18px; }
         .badge {
-          display: inline-flex; align-items: center; background: linear-gradient(155deg, #875d08 0%, #4d3303 100%);
-          color: #ffe066; border: 1.5px solid #d6e4ff; border-radius: 5px;
-          padding: 4px 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
+          display: inline-flex; align-items: center; gap: 7px;
+          background: linear-gradient(155deg, #875d08 0%, #4d3303 100%);
+          color: #ffe066; border: 1.5px solid #d6e4ff; border-radius: 6px;
+          padding: 5px 12px; font-size: 13px; font-weight: 800; letter-spacing: 0.4px;
           margin-bottom: 8px; text-shadow: 1.5px 1.5px 0 #000;
         }
-        .title { font-size: 24px; font-weight: 800; margin: 0 0 6px 0; color: #ffffff; text-shadow: 2px 2px 0 #000; }
-        .rate-info { font-size: 12px; color: #9eb8e8; font-weight: 600; }
+        .title { font-size: 26px; font-weight: 800; margin: 0 0 6px 0; color: #ffffff; text-shadow: 2px 2px 0 #000; }
+        .rate-info { font-size: 14px; color: #9eb8e8; font-weight: 600; }
         .calc-card {
           background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
-          border: 2px solid #d6e4ff; border-radius: 6px;
+          border: 2px solid #d6e4ff; border-radius: 8px;
           padding: 18px 16px; margin-bottom: 18px;
           box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 18px rgba(0,0,0,0.55);
         }
         .input-group { margin-bottom: 14px; }
-        .label { font-size: 11px; font-weight: 700; color: #67e8f9; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px; display: block; text-shadow: 1px 1px 0 #000; }
+        .label { font-size: 13px; font-weight: 800; color: #67e8f9; letter-spacing: 0.4px; text-transform: uppercase; margin-bottom: 6px; display: block; text-shadow: 1px 1px 0 #000; }
         .input-wrap {
           display: flex; align-items: center;
           background: linear-gradient(160deg, rgba(0, 32, 102, 0.94), rgba(0, 10, 48, 0.96));
           border: 1.5px solid rgba(214, 228, 255, 0.72);
-          border-radius: 5px; padding: 10px 14px;
+          border-radius: 6px; padding: 10px 14px;
         }
-        .curr-sym { font-size: 22px; font-weight: 800; color: #ffe066; margin-right: 8px; text-shadow: 1.5px 1.5px 0 #000; }
+        .curr-sym { font-size: 24px; font-weight: 800; color: #ffe066; margin-right: 8px; text-shadow: 1.5px 1.5px 0 #000; }
         .yen-input {
-          flex: 1; background: transparent; border: none; color: #ffffff; font-size: 26px;
+          flex: 1; background: transparent; border: none; color: #ffffff; font-size: 30px;
           font-weight: 800; outline: none; width: 100%;
         }
         .output-card {
           background: linear-gradient(145deg, #0066db 0%, #002a8f 100%);
-          border: 1.5px solid #d6e4ff; border-radius: 5px;
-          padding: 12px 14px; display: flex; align-items: baseline; justify-content: space-between;
+          border: 1.5px solid #d6e4ff; border-radius: 6px;
+          padding: 14px 16px; display: flex; align-items: baseline; justify-content: space-between;
         }
-        .output-label { font-size: 12px; font-weight: 700; color: #67e8f9; text-transform: uppercase; text-shadow: 1px 1px 0 #000; }
-        .output-val { font-size: 28px; font-weight: 900; color: #ffe066; letter-spacing: -0.5px; text-shadow: 2px 2px 0 #000; }
+        .output-label { font-size: 14px; font-weight: 800; color: #67e8f9; text-transform: uppercase; text-shadow: 1px 1px 0 #000; }
+        .output-val { font-size: 32px; font-weight: 900; color: #ffe066; letter-spacing: -0.5px; text-shadow: 2px 2px 0 #000; }
         .tax-alert {
-          margin-top: 10px; padding: 8px 12px; border-radius: 5px; font-size: 12px; font-weight: 600;
+          margin-top: 12px; padding: 10px 12px; border-radius: 6px; font-size: 14px; font-weight: 700;
           display: none; align-items: center; gap: 6px;
         }
         .tax-qualify { background: linear-gradient(160deg, #065f46 0%, #022c22 100%); border: 1.5px solid #6ee7b7; color: #6ee7b7; display: flex; }
-        .grid-title { font-size: 11px; font-weight: 700; color: #67e8f9; letter-spacing: 0.5px; text-transform: uppercase; margin: 18px 0 8px 4px; text-shadow: 1px 1px 0 #000; }
-        .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+        .grid-title {
+          display: flex; align-items: center; gap: 8px;
+          font-size: 13px; font-weight: 800; color: #67e8f9; letter-spacing: 0.4px; text-transform: uppercase; margin: 18px 0 10px 4px; text-shadow: 1px 1px 0 #000;
+        }
+        .preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 18px; }
         .preset-btn {
-          background: linear-gradient(155deg, #0058c4 0%, #002382 100%); border: 1.5px solid #d6e4ff; border-radius: 5px; padding: 10px 6px;
-          color: #ffffff; font-size: 13px; font-weight: 700; text-align: center; cursor: pointer;
+          background: linear-gradient(155deg, #0058c4 0%, #002382 100%); border: 1.5px solid #d6e4ff; border-radius: 8px; padding: 12px 10px;
+          color: #ffffff; font-size: 17px; font-weight: 800; text-align: center; cursor: pointer;
           box-shadow: inset 0 0 0 1px rgba(3, 8, 36, 0.85), 0 3px 8px rgba(0,0,0,0.4); text-shadow: 1px 1px 0 #000;
         }
         .preset-btn:active { opacity: 0.88; transform: scale(0.98); }
-        .preset-sub { font-size: 10px; color: #9eb8e8; font-weight: 600; margin-top: 2px; }
-        .table-card {
-          background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
-          border: 2px solid #d6e4ff; border-radius: 6px; padding: 12px 16px; margin-bottom: 20px;
-          box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 18px rgba(0,0,0,0.55);
-        }
-        .table-row {
-          display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid rgba(214, 228, 255, 0.16);
-          font-size: 12px;
-        }
-        .table-row:last-child { border-bottom: none; }
-        .table-yen { font-weight: 700; color: #ffe066; }
-        .table-usd { font-weight: 700; color: #ffffff; }
-        .table-desc { color: #dce8ff; font-size: 11px; }
-        .footer-note { text-align: center; font-size: 11px; color: #9eb8e8; margin-top: 14px; }
+        .preset-usd { color: #ffe066; font-size: 15px; font-weight: 700; margin-top: 2px; }
+        .preset-sub { font-size: 13px; color: #b8cef5; font-weight: 600; margin-top: 2px; }
+        .footer-note { text-align: center; font-size: 13px; color: #9eb8e8; margin-top: 14px; }
       </style>
     </head>
     <body>
       <div class="header">
-        <span class="badge">💴 Live Forex Converter</span>
+        <span class="badge">${materiaIconHtml(dataUris, "command", 16)} Live Forex Converter</span>
         <h1 class="title">Yen Calculator</h1>
         <div class="rate-info">Live Rate: <strong>$1.00 USD = ¥${effectiveRate.toFixed(2)} JPY</strong></div>
       </div>
 
       <div class="calc-card">
         <div class="input-group">
-          <label class="label">Amount in Japanese Yen (JPY):</label>
+          <label class="label">Amount in Japanese Yen (¥):</label>
           <div class="input-wrap">
             <span class="curr-sym">¥</span>
             <input type="number" id="yenIn" class="yen-input" value="1000" inputmode="numeric" placeholder="e.g. 3500" autofocus />
@@ -1042,72 +1245,43 @@ async function showConverter(rate) {
         </div>
 
         <div class="output-card">
-          <span class="output-label">USD Total</span>
+          <span class="output-label">US Dollars</span>
           <span class="output-val" id="usdOut">$${sample1k}</span>
         </div>
 
         <div id="taxBadge" class="tax-alert"></div>
       </div>
 
-      <div class="grid-title">Quick Preset Conversion</div>
+      <div class="grid-title">${materiaIconHtml(dataUris, "hand", 13, 21)} Tap a Quick Amount</div>
       <div class="preset-grid">
         <div class="preset-btn" onclick="setYen(150)">
-          ¥150
-          <div class="preset-sub">Vending / Drink</div>
+          ¥150 <div class="preset-usd">${usdFmt(150)}</div>
+          <div class="preset-sub">Vending Drink</div>
         </div>
         <div class="preset-btn" onclick="setYen(500)">
-          ¥500
-          <div class="preset-sub">Conbini Snack</div>
+          ¥500 <div class="preset-usd">${usdFmt(500)}</div>
+          <div class="preset-sub">7-Eleven Snack</div>
         </div>
         <div class="preset-btn" onclick="setYen(1200)">
-          ¥1,200
+          ¥1,200 <div class="preset-usd">${usdFmt(1200)}</div>
           <div class="preset-sub">Ramen / Lunch</div>
         </div>
         <div class="preset-btn" onclick="setYen(3500)">
-          ¥3,500
-          <div class="preset-sub">Izakaya Dinner</div>
+          ¥3,500 <div class="preset-usd">${usdFmt(3500)}</div>
+          <div class="preset-sub">Sit-Down Dinner</div>
         </div>
-        <div class="preset-btn" onclick="setYen(5500)" style="border-color: rgba(16, 185, 129, 0.5);">
-          ¥5,500
-          <div class="preset-sub" style="color: #6ee7b7;">Tax-Free Min ✨</div>
+        <div class="preset-btn" onclick="setYen(5500)" style="border-color: rgba(110, 231, 183, 0.7);">
+          ¥5,500 <div class="preset-usd" style="color: #6ee7b7;">${usdFmt(5500)}</div>
+          <div class="preset-sub" style="color: #6ee7b7;">Tax-Free Minimum ✨</div>
         </div>
         <div class="preset-btn" onclick="setYen(10000)">
-          ¥10,000
-          <div class="preset-sub">10k Note</div>
-        </div>
-      </div>
-
-      <div class="table-card">
-        <div style="font-size: 11px; font-weight: 700; color: #cbd5e1; text-transform: uppercase; margin-bottom: 8px;">Traveler Quick Reference</div>
-        <div class="table-row">
-          <span class="table-yen">¥100</span>
-          <span class="table-desc">Small conbini coffee</span>
-          <span class="table-usd">$${(100 / effectiveRate).toFixed(2)}</span>
-        </div>
-        <div class="table-row">
-          <span class="table-yen">¥1,000</span>
-          <span class="table-desc">Standard meal</span>
-          <span class="table-usd">$${(1000 / effectiveRate).toFixed(2)}</span>
-        </div>
-        <div class="table-row">
-          <span class="table-yen">¥5,000</span>
-          <span class="table-desc">Tax-free minimum</span>
-          <span class="table-usd">$${(5000 / effectiveRate).toFixed(2)}</span>
-        </div>
-        <div class="table-row">
-          <span class="table-yen">¥10,000</span>
-          <span class="table-desc">Yukichi Fukuzawa bill</span>
-          <span class="table-usd">$${(10000 / effectiveRate).toFixed(2)}</span>
-        </div>
-        <div class="table-row">
-          <span class="table-yen">¥30,000</span>
-          <span class="table-desc">Department store shopping</span>
-          <span class="table-usd">$${(30000 / effectiveRate).toFixed(2)}</span>
+          ¥10,000 <div class="preset-usd">${usdFmt(10000)}</div>
+          <div class="preset-sub">Large Bill / Gift</div>
         </div>
       </div>
 
       <div class="footer-note">
-        Real-Time Conversion • Swipe down or tap Done to return to Home Screen
+        Swipe down or tap Done to close.
       </div>
 
       <script>
@@ -1129,7 +1303,7 @@ async function showConverter(rate) {
           if (val >= 5000) {
             let taxSavings = (val * 0.10) / rate;
             taxBadge.className = "tax-alert tax-qualify";
-            taxBadge.innerHTML = "🎉 <strong>Tax-Free Eligible!</strong> 10% tourist savings ≈ $" + taxSavings.toFixed(2) + " USD";
+            taxBadge.innerHTML = "🎉 <strong>Tax-Free Eligible!</strong> Save ~10% ($" + taxSavings.toFixed(2) + " USD)";
             taxBadge.style.display = "flex";
           } else {
             taxBadge.style.display = "none";
