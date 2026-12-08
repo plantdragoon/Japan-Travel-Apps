@@ -74,7 +74,7 @@ const BASELINE_PHRASES = [
 
 const BASE_PLACES = [
   ["Hotel Groove Shinjuku (Tokyo)", "ホテルグルーヴ新宿", "東京都新宿区歌舞伎町1-29-1 東急歌舞伎町タワー", "ホテルグルーヴ新宿までお願いします。", "Hotel Groove Shinjuku, Tokyo"],
-  ["Citadines Shinjuku (Buffer Night)", "シタディーン新宿", "東京都新宿区新宿1-28-13", "シタディーン新宿までお願いします。", "Citadines Shinjuku Tokyo"],
+  ["Premier Hotel -CABIN- Shinjuku (Buffer Night)", "プレミアホテル-CABIN-新宿", "東京都新宿区歌舞伎町2-40-3", "プレミアホテル-CABIN-新宿までお願いします。", "Premier Hotel -CABIN- Shinjuku"],
   ["Solaria Nishitetsu (Kyoto)", "ソラリア西鉄ホテル京都プレミア", "京都府京都市中京区上大阪町509", "ソラリア西鉄ホテル京都プレミアまでお願いします。", "Solaria Nishitetsu Hotel Kyoto Premier"],
   ["VOCO Osaka Central (Osaka)", "voco大阪セントラル", "大阪府大阪市中央区京町堀1-7-1", "voco大阪セントラルまでお願いします。", "voco Osaka Central"],
   ["Universal Studios Japan (USJ)", "ユニバーサル・スタジオ・ジャパン", "大阪府大阪市此花区桜島2-1-33", "ユニバーサル・スタジオ・ジャパンまでお願いします。", "Universal Studios Japan, Osaka"],
@@ -143,10 +143,10 @@ async function makeWidget() {
   w.refreshAfterDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1, 0, 5);
   w.url = toBrowserUrl(DOC_URL || WEB_DASHBOARD_URL);
 
-  // Premium Deep Slate Gradient
+  // Classic FF7 Materia UI Window Blue Gradient
   let bg = new LinearGradient();
-  bg.locations = [0, 1];
-  bg.colors = [new Color("#131722"), new Color("#080a0e")];
+  bg.locations = [0, 0.48, 1];
+  bg.colors = [new Color("#0052B4"), new Color("#001E6C"), new Color("#02082E")];
   w.backgroundGradient = bg;
   w.setPadding(18, 16, 16, 16);
 
@@ -182,7 +182,7 @@ async function makeWidget() {
 
   let subTxt = hLeft.addText(info.day || "SideQuests Japan 2027");
   subTxt.font = Font.semiboldSystemFont(10);
-  subTxt.textColor = new Color("#ff5c6a");
+  subTxt.textColor = new Color("#67e8f9");
 
   hRow.addSpacer();
 
@@ -190,12 +190,12 @@ async function makeWidget() {
   hRight.layoutVertically();
   let wTxt = hRight.addText(info.weather || "63°F • Clear");
   wTxt.font = Font.boldSystemFont(11);
-  wTxt.textColor = new Color("#94a3b8");
+  wTxt.textColor = new Color("#ffe066");
   wTxt.rightAlignText();
 
   let clkTxt = hRight.addText("TYO " + tyo + "  •  LIT " + lit);
   clkTxt.font = Font.mediumSystemFont(9.5);
-  clkTxt.textColor = new Color("#64748b");
+  clkTxt.textColor = new Color("#dce8ff");
   clkTxt.rightAlignText();
 
   w.addSpacer(10);
@@ -204,8 +204,10 @@ async function makeWidget() {
   if (ms) {
     let mBox = w.addStack();
     mBox.layoutHorizontally();
-    mBox.backgroundColor = new Color("#1e293b", 0.65);
-    mBox.cornerRadius = 6;
+    mBox.backgroundColor = new Color("#03103d", 0.9);
+    mBox.borderWidth = 1.25;
+    mBox.borderColor = new Color("#d6e4ff", 0.65);
+    mBox.cornerRadius = 5;
     mBox.setPadding(5, 9, 5, 9);
 
     let mDot = mBox.addText("⏳ ");
@@ -213,7 +215,7 @@ async function makeWidget() {
 
     let mText = mBox.addText(ms.text);
     mText.font = Font.boldSystemFont(9);
-    mText.textColor = new Color("#cbd5e1");
+    mText.textColor = new Color("#dce8ff");
     mText.lineLimit = 1;
     mText.minimumScaleFactor = 0.8;
 
@@ -221,7 +223,7 @@ async function makeWidget() {
 
     let mBadge = mBox.addText(ms.days > 0 ? (ms.days + "d left") : "Today");
     mBadge.font = Font.heavySystemFont(9);
-    mBadge.textColor = new Color("#ffd166");
+    mBadge.textColor = new Color("#ffe066");
 
     w.addSpacer(10);
   }
@@ -229,8 +231,10 @@ async function makeWidget() {
   // Schedule Focus Card
   let fBox = w.addStack();
   fBox.layoutVertically();
-  fBox.backgroundColor = new Color("#161d2b");
-  fBox.cornerRadius = 9;
+  fBox.backgroundColor = new Color("#041654", 0.92);
+  fBox.borderWidth = 1.5;
+  fBox.borderColor = new Color("#d6e4ff", 0.78);
+  fBox.cornerRadius = 5;
   fBox.setPadding(10, 12, 10, 12);
   fBox.url = toBrowserUrl(DOC_URL);
 
@@ -238,16 +242,16 @@ async function makeWidget() {
   fTop.layoutHorizontally();
   let fDot = fTop.addText("● ");
   fDot.font = Font.boldSystemFont(9);
-  fDot.textColor = new Color("#ff5c6a");
+  fDot.textColor = new Color("#67e8f9");
   let fLabel = fTop.addText("SCHEDULE FOCUS");
   fLabel.font = Font.heavySystemFont(8);
-  fLabel.textColor = new Color("#8fa2b8");
+  fLabel.textColor = new Color("#67e8f9");
 
   fTop.addSpacer();
 
   let fDocLink = fTop.addText("Master Hub ↗");
   fDocLink.font = Font.boldSystemFont(8);
-  fDocLink.textColor = new Color("#63b3ed");
+  fDocLink.textColor = new Color("#ffe066");
 
   fBox.addSpacer(3);
 
@@ -259,11 +263,13 @@ async function makeWidget() {
 
   w.addSpacer(10);
 
-  // Gemini Intel Card (Tap to Expand Modal)
+  // Gemini Intel Card (Independent Materia Violet Accent Window)
   let aBox = w.addStack();
   aBox.layoutVertically();
-  aBox.backgroundColor = new Color("#221a28");
-  aBox.cornerRadius = 9;
+  aBox.backgroundColor = new Color("#290e5c", 0.92);
+  aBox.borderWidth = 1.5;
+  aBox.borderColor = new Color("#d6e4ff", 0.82);
+  aBox.cornerRadius = 5;
   aBox.setPadding(10, 12, 10, 12);
   aBox.url = baseRun ? (baseRun + sep + "action=intel") : toBrowserUrl(DOC_URL);
 
@@ -271,22 +277,22 @@ async function makeWidget() {
   aTop.layoutHorizontally();
   let aSparkle = aTop.addText("✦ ");
   aSparkle.font = Font.boldSystemFont(9);
-  aSparkle.textColor = new Color("#ffd166");
+  aSparkle.textColor = new Color("#ffe066");
   let aLabel = aTop.addText("GEMINI CONCIERGE INTEL");
   aLabel.font = Font.heavySystemFont(8);
-  aLabel.textColor = new Color("#ffd166");
+  aLabel.textColor = new Color("#ffe066");
 
   aTop.addSpacer();
 
   let aExpand = aTop.addText("Tap to Expand ↗");
   aExpand.font = Font.boldSystemFont(8);
-  aExpand.textColor = new Color("#ffd166");
+  aExpand.textColor = new Color("#67e8f9");
 
   aBox.addSpacer(3);
 
   let aTip = aBox.addText(info.tip);
   aTip.font = Font.mediumSystemFont(10.5);
-  aTip.textColor = new Color("#f0f4f8");
+  aTip.textColor = Color.white();
   aTip.lineLimit = 3;
   aTip.minimumScaleFactor = 0.85;
 
@@ -295,8 +301,10 @@ async function makeWidget() {
   // Contextual Japanese Phrase of the Day / Hour
   let pBox = w.addStack();
   pBox.layoutHorizontally();
-  pBox.backgroundColor = new Color("#151a24");
-  pBox.cornerRadius = 8;
+  pBox.backgroundColor = new Color("#03103d", 0.92);
+  pBox.borderWidth = 1.25;
+  pBox.borderColor = new Color("#d6e4ff", 0.65);
+  pBox.cornerRadius = 5;
   pBox.setPadding(9, 11, 9, 11);
   pBox.url = toBrowserUrl("https://translate.google.com/?sl=ja&tl=en&text=" + encodeURIComponent(jp) + "&op=translate");
 
@@ -307,11 +315,11 @@ async function makeWidget() {
   pTop.layoutHorizontally();
   let pHeader = pTop.addText("PHRASE (" + phraseTag.toUpperCase() + ")");
   pHeader.font = Font.heavySystemFont(8);
-  pHeader.textColor = new Color("#7c8ba1");
+  pHeader.textColor = new Color("#67e8f9");
   pTop.addSpacer(6);
   let pAudio = pTop.addText("•  Listen 🔊");
   pAudio.font = Font.boldSystemFont(8);
-  pAudio.textColor = new Color("#ffd166");
+  pAudio.textColor = new Color("#ffe066");
 
   pLeft.addSpacer(2);
 
@@ -324,18 +332,20 @@ async function makeWidget() {
 
   let pMean = pBox.addText("“" + en + "”");
   pMean.font = Font.semiboldSystemFont(9.5);
-  pMean.textColor = new Color("#ffd166");
+  pMean.textColor = new Color("#ffe066");
   pMean.minimumScaleFactor = 0.85;
 
   w.addSpacer(12);
 
-  // Action Buttons
+  // Action Buttons (FF7 Command Row)
   let row = w.addStack();
   row.layoutHorizontally();
 
   let btnTaxi = row.addStack();
-  btnTaxi.backgroundColor = new Color("#273142");
-  btnTaxi.cornerRadius = 6;
+  btnTaxi.backgroundColor = new Color("#041654");
+  btnTaxi.borderWidth = 1.5;
+  btnTaxi.borderColor = new Color("#d6e4ff", 0.8);
+  btnTaxi.cornerRadius = 5;
   btnTaxi.setPadding(7, 11, 7, 11);
   btnTaxi.url = baseRun ? (baseRun + sep + "action=taxi") : toBrowserUrl(DOC_URL);
 
@@ -346,24 +356,28 @@ async function makeWidget() {
   row.addSpacer();
 
   let btnWallet = row.addStack();
-  btnWallet.backgroundColor = new Color("#183152");
-  btnWallet.cornerRadius = 6;
+  btnWallet.backgroundColor = new Color("#003e9e");
+  btnWallet.borderWidth = 1.5;
+  btnWallet.borderColor = new Color("#d6e4ff", 0.8);
+  btnWallet.cornerRadius = 5;
   btnWallet.setPadding(7, 11, 7, 11);
   btnWallet.url = "shoebox://";
   let wBtn = btnWallet.addText("💳 Suica / Transit");
   wBtn.font = Font.boldSystemFont(9);
-  wBtn.textColor = new Color("#63b3ed");
+  wBtn.textColor = new Color("#67e8f9");
 
   row.addSpacer();
 
   let btnYen = row.addStack();
-  btnYen.backgroundColor = new Color("#24252b");
-  btnYen.cornerRadius = 6;
+  btnYen.backgroundColor = new Color("#4d3303", 0.92);
+  btnYen.borderWidth = 1.5;
+  btnYen.borderColor = new Color("#ffe066", 0.82);
+  btnYen.cornerRadius = 5;
   btnYen.setPadding(7, 11, 7, 11);
   btnYen.url = baseRun ? (baseRun + sep + "action=converter") : toBrowserUrl("https://www.google.com/search?q=1000+jpy+to+usd");
   let yTxt = btnYen.addText("💴 " + yen);
   yTxt.font = Font.boldSystemFont(9);
-  yTxt.textColor = new Color("#ffd166");
+  yTxt.textColor = new Color("#ffe066");
 
   return w;
 }
@@ -631,55 +645,64 @@ async function showIntel(info, yen) {
         body {
           margin: 0;
           padding: 20px 18px 48px 18px;
-          background-color: #0b0e14;
-          color: #f0f4f8;
-          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+          background: #04060e radial-gradient(ellipse 85% 45% at 50% 0%, rgba(168, 85, 247, 0.16), rgba(0, 72, 180, 0.16), transparent 72%) no-repeat;
+          color: #ffffff;
+          font-family: -apple-system, BlinkMacSystemFont, "Chakra Petch", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
           -webkit-font-smoothing: antialiased;
         }
         .header { margin-bottom: 20px; }
         .badge-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
         .badge {
-          display: inline-flex; align-items: center; background: rgba(255, 209, 102, 0.15);
-          color: #ffd166; border: 1px solid rgba(255, 209, 102, 0.35); border-radius: 6px;
-          padding: 3px 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
+          display: inline-flex; align-items: center; background: linear-gradient(155deg, #5b28a8 0%, #2e1065 100%);
+          color: #ffe066; border: 1.5px solid #d6e4ff; border-radius: 5px;
+          padding: 4px 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
+          text-shadow: 1.5px 1.5px 0 #000;
         }
-        .weather-pill { background: rgba(255, 255, 255, 0.08); color: #e2e8f0; border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 600; }
-        .city-title { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; margin: 0 0 4px 0; color: #ffffff; }
-        .subtitle { font-size: 13px; font-weight: 600; color: #ff5c6a; margin: 0; }
+        .weather-pill {
+          background: linear-gradient(160deg, rgba(0, 42, 130, 0.92), rgba(0, 12, 58, 0.96));
+          color: #67e8f9; border: 1px solid rgba(214, 228, 255, 0.55); border-radius: 5px;
+          padding: 3px 8px; font-size: 11px; font-weight: 700;
+        }
+        .city-title { font-size: 26px; font-weight: 800; letter-spacing: 0.02em; margin: 0 0 4px 0; color: #ffffff; text-shadow: 2px 2px 0 #000; }
+        .subtitle { font-size: 13px; font-weight: 600; color: #67e8f9; margin: 0; text-shadow: 1.5px 1.5px 0 #000; }
         .hero-card {
-          background: linear-gradient(135deg, rgba(255, 209, 102, 0.14) 0%, rgba(255, 92, 106, 0.10) 100%);
-          border: 1px solid rgba(255, 209, 102, 0.3); border-radius: 12px; padding: 14px 16px; margin-bottom: 20px;
-          box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+          background: linear-gradient(145deg, #5b28a8 0%, #2e1065 55%, #100429 100%);
+          border: 2px solid #d6e4ff; border-radius: 6px; padding: 14px 16px; margin-bottom: 20px;
+          box-shadow: inset 0 0 0 2px rgba(16, 4, 41, 0.88), 0 6px 18px rgba(0,0,0,0.55);
         }
-        .hero-title { font-size: 11px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: #ffd166; margin-bottom: 6px; }
+        .hero-title { font-size: 11px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: #ffe066; margin-bottom: 6px; text-shadow: 1.5px 1.5px 0 #000; }
         .hero-body { font-size: 14px; line-height: 1.45; font-weight: 600; color: #ffffff; }
-        .card { background: #141923; border: 1px solid #232c3d; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); }
-        .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); padding-bottom: 8px; }
+        .card {
+          background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
+          border: 2px solid #d6e4ff; border-radius: 6px; padding: 14px 16px; margin-bottom: 14px;
+          box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 18px rgba(0, 0, 0, 0.55);
+        }
+        .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; border-bottom: 1px solid rgba(214, 228, 255, 0.22); padding-bottom: 8px; }
         .card-icon { font-size: 17px; }
-        .card-title { font-size: 13px; font-weight: 700; letter-spacing: 0.3px; color: #e2e8f0; text-transform: uppercase; }
-        .card-body { font-size: 13px; line-height: 1.5; color: #cbd5e1; }
+        .card-title { font-size: 13px; font-weight: 700; letter-spacing: 0.05em; color: #67e8f9; text-transform: uppercase; text-shadow: 1.5px 1.5px 0 #000; }
+        .card-body { font-size: 13px; line-height: 1.5; color: #dce8ff; }
         .card-body ul { margin: 0; padding-left: 18px; }
         .card-body li { margin-bottom: 6px; }
-        .product-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+        .product-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid rgba(214, 228, 255, 0.16); }
         .product-item:last-child { border-bottom: none; padding-bottom: 2px; }
         .product-info { flex: 1; padding-right: 12px; }
         .product-name { font-size: 13px; font-weight: 700; color: #ffffff; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-        .product-price { font-size: 11px; font-weight: 600; color: #ffd166; background: rgba(255, 209, 102, 0.12); border: 1px solid rgba(255, 209, 102, 0.25); padding: 1px 6px; border-radius: 4px; }
-        .product-desc { font-size: 11px; color: #94a3b8; margin-top: 2px; line-height: 1.35; }
-        .product-btn { background: #1c2b42; color: #63b3ed; border: 1px solid rgba(99, 179, 237, 0.4); border-radius: 7px; padding: 6px 11px; font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+        .product-price { font-size: 11px; font-weight: 700; color: #ffe066; background: rgba(120, 72, 0, 0.35); border: 1px solid rgba(255, 224, 102, 0.45); padding: 1px 6px; border-radius: 4px; }
+        .product-desc { font-size: 11px; color: #9eb8e8; margin-top: 2px; line-height: 1.35; }
+        .product-btn { background: linear-gradient(160deg, rgba(0, 42, 130, 0.94), rgba(0, 12, 58, 0.96)); color: #67e8f9; border: 1px solid #d6e4ff; border-radius: 4px; padding: 6px 11px; font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; text-shadow: 1px 1px 0 #000; }
         .emergency-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-        .emerg-btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; border-radius: 8px; font-size: 11px; font-weight: 700; text-decoration: none; text-align: center; }
-        .emerg-red { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; }
-        .emerg-blue { background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; }
-        .flight-row { padding: 6px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        .emerg-btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; border-radius: 5px; font-size: 11px; font-weight: 700; text-decoration: none; text-align: center; text-shadow: 1.5px 1.5px 0 #000; }
+        .emerg-red { background: linear-gradient(160deg, #7f1d1d 0%, #3b080e 100%); border: 1.5px solid #ff8a95; color: #ff99a2; }
+        .emerg-blue { background: linear-gradient(155deg, #0058c4 0%, #001f73 100%); border: 1.5px solid #d6e4ff; color: #67e8f9; }
+        .flight-row { padding: 6px 0; border-bottom: 1px solid rgba(214, 228, 255, 0.14); }
         .flight-row:last-child { border-bottom: none; }
-        .flight-leg { font-size: 11px; font-weight: 700; color: #ffd166; }
-        .flight-details { font-size: 12px; color: #e2e8f0; margin-top: 2px; }
+        .flight-leg { font-size: 11px; font-weight: 700; color: #ffe066; }
+        .flight-details { font-size: 12px; color: #dce8ff; margin-top: 2px; }
         .actions { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
-        .btn { display: block; text-align: center; padding: 13px 16px; border-radius: 10px; font-size: 14px; font-weight: 700; text-decoration: none; }
-        .btn-primary { background-color: #2b6cb0; color: #ffffff; }
-        .btn-secondary { background-color: #1f2735; color: #cbd5e1; border: 1px solid #334155; }
-        .footer-note { text-align: center; font-size: 11px; color: #64748b; margin-top: 24px; }
+        .btn { display: block; text-align: center; padding: 13px 16px; border-radius: 5px; font-size: 14px; font-weight: 700; text-decoration: none; text-shadow: 1.5px 1.5px 0 #000; }
+        .btn-primary { background: linear-gradient(145deg, #0066db 0%, #002a8f 100%); color: #ffe066; border: 1.5px solid #d6e4ff; }
+        .btn-secondary { background: linear-gradient(155deg, #0058c4 0%, #002382 100%); color: #67e8f9; border: 1.5px solid #d6e4ff; }
+        .footer-note { text-align: center; font-size: 11px; color: #9eb8e8; margin-top: 24px; }
       </style>
     </head>
     <body>
@@ -820,67 +843,74 @@ async function showConverter(rate) {
         body {
           margin: 0;
           padding: 20px 18px 40px 18px;
-          background-color: #0b0e14;
-          color: #f0f4f8;
-          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+          background: #04060e radial-gradient(ellipse 85% 45% at 50% 0%, rgba(245, 158, 11, 0.14), rgba(0, 72, 180, 0.16), transparent 72%) no-repeat;
+          color: #ffffff;
+          font-family: -apple-system, BlinkMacSystemFont, "Chakra Petch", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
           -webkit-font-smoothing: antialiased;
         }
         .header { text-align: center; margin-bottom: 20px; }
         .badge {
-          display: inline-flex; align-items: center; background: rgba(255, 209, 102, 0.15);
-          color: #ffd166; border: 1px solid rgba(255, 209, 102, 0.35); border-radius: 6px;
+          display: inline-flex; align-items: center; background: linear-gradient(155deg, #875d08 0%, #4d3303 100%);
+          color: #ffe066; border: 1.5px solid #d6e4ff; border-radius: 5px;
           padding: 4px 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
-          margin-bottom: 8px;
+          margin-bottom: 8px; text-shadow: 1.5px 1.5px 0 #000;
         }
-        .title { font-size: 24px; font-weight: 800; margin: 0 0 6px 0; color: #ffffff; }
-        .rate-info { font-size: 12px; color: #94a3b8; font-weight: 500; }
+        .title { font-size: 24px; font-weight: 800; margin: 0 0 6px 0; color: #ffffff; text-shadow: 2px 2px 0 #000; }
+        .rate-info { font-size: 12px; color: #9eb8e8; font-weight: 600; }
         .calc-card {
-          background: #141923; border: 1px solid #232c3d; border-radius: 14px;
-          padding: 18px 16px; margin-bottom: 18px; box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+          background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
+          border: 2px solid #d6e4ff; border-radius: 6px;
+          padding: 18px 16px; margin-bottom: 18px;
+          box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 18px rgba(0,0,0,0.55);
         }
         .input-group { margin-bottom: 14px; }
-        .label { font-size: 11px; font-weight: 700; color: #8fa2b8; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px; display: block; }
+        .label { font-size: 11px; font-weight: 700; color: #67e8f9; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px; display: block; text-shadow: 1px 1px 0 #000; }
         .input-wrap {
-          display: flex; align-items: center; background: #0f131a; border: 1px solid #2d3748;
-          border-radius: 10px; padding: 10px 14px;
+          display: flex; align-items: center;
+          background: linear-gradient(160deg, rgba(0, 32, 102, 0.94), rgba(0, 10, 48, 0.96));
+          border: 1.5px solid rgba(214, 228, 255, 0.72);
+          border-radius: 5px; padding: 10px 14px;
         }
-        .curr-sym { font-size: 22px; font-weight: 800; color: #ffd166; margin-right: 8px; }
+        .curr-sym { font-size: 22px; font-weight: 800; color: #ffe066; margin-right: 8px; text-shadow: 1.5px 1.5px 0 #000; }
         .yen-input {
           flex: 1; background: transparent; border: none; color: #ffffff; font-size: 26px;
           font-weight: 800; outline: none; width: 100%;
         }
         .output-card {
-          background: linear-gradient(135deg, rgba(43, 108, 176, 0.25) 0%, rgba(26, 32, 44, 0.4) 100%);
-          border: 1px solid rgba(99, 179, 237, 0.35); border-radius: 10px;
+          background: linear-gradient(145deg, #0066db 0%, #002a8f 100%);
+          border: 1.5px solid #d6e4ff; border-radius: 5px;
           padding: 12px 14px; display: flex; align-items: baseline; justify-content: space-between;
         }
-        .output-label { font-size: 12px; font-weight: 700; color: #93c5fd; text-transform: uppercase; }
-        .output-val { font-size: 28px; font-weight: 900; color: #ffffff; letter-spacing: -0.5px; }
+        .output-label { font-size: 12px; font-weight: 700; color: #67e8f9; text-transform: uppercase; text-shadow: 1px 1px 0 #000; }
+        .output-val { font-size: 28px; font-weight: 900; color: #ffe066; letter-spacing: -0.5px; text-shadow: 2px 2px 0 #000; }
         .tax-alert {
-          margin-top: 10px; padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+          margin-top: 10px; padding: 8px 12px; border-radius: 5px; font-size: 12px; font-weight: 600;
           display: none; align-items: center; gap: 6px;
         }
-        .tax-qualify { background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; display: flex; }
-        .grid-title { font-size: 11px; font-weight: 700; color: #64748b; letter-spacing: 0.5px; text-transform: uppercase; margin: 18px 0 8px 4px; }
+        .tax-qualify { background: linear-gradient(160deg, #065f46 0%, #022c22 100%); border: 1.5px solid #6ee7b7; color: #6ee7b7; display: flex; }
+        .grid-title { font-size: 11px; font-weight: 700; color: #67e8f9; letter-spacing: 0.5px; text-transform: uppercase; margin: 18px 0 8px 4px; text-shadow: 1px 1px 0 #000; }
         .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
         .preset-btn {
-          background: #181f2c; border: 1px solid #283548; border-radius: 8px; padding: 10px 6px;
-          color: #e2e8f0; font-size: 13px; font-weight: 700; text-align: center; cursor: pointer;
+          background: linear-gradient(155deg, #0058c4 0%, #002382 100%); border: 1.5px solid #d6e4ff; border-radius: 5px; padding: 10px 6px;
+          color: #ffffff; font-size: 13px; font-weight: 700; text-align: center; cursor: pointer;
+          box-shadow: inset 0 0 0 1px rgba(3, 8, 36, 0.85), 0 3px 8px rgba(0,0,0,0.4); text-shadow: 1px 1px 0 #000;
         }
-        .preset-btn:active { background: #2b394e; transform: scale(0.98); }
-        .preset-sub { font-size: 10px; color: #8fa2b8; font-weight: 500; margin-top: 2px; }
+        .preset-btn:active { opacity: 0.88; transform: scale(0.98); }
+        .preset-sub { font-size: 10px; color: #9eb8e8; font-weight: 600; margin-top: 2px; }
         .table-card {
-          background: #141923; border: 1px solid #232c3d; border-radius: 12px; padding: 12px 16px; margin-bottom: 20px;
+          background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
+          border: 2px solid #d6e4ff; border-radius: 6px; padding: 12px 16px; margin-bottom: 20px;
+          box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 18px rgba(0,0,0,0.55);
         }
         .table-row {
-          display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+          display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid rgba(214, 228, 255, 0.16);
           font-size: 12px;
         }
         .table-row:last-child { border-bottom: none; }
-        .table-yen { font-weight: 700; color: #ffd166; }
+        .table-yen { font-weight: 700; color: #ffe066; }
         .table-usd { font-weight: 700; color: #ffffff; }
-        .table-desc { color: #8fa2b8; font-size: 11px; }
-        .footer-note { text-align: center; font-size: 11px; color: #64748b; margin-top: 14px; }
+        .table-desc { color: #dce8ff; font-size: 11px; }
+        .footer-note { text-align: center; font-size: 11px; color: #9eb8e8; margin-top: 14px; }
       </style>
     </head>
     <body>
@@ -1250,17 +1280,17 @@ Traveler Profile & Rules from Master Hub:
     },
     "2027-03-22": {
       city: "Tokyo", day: "Tokyo Arrival • Buffer Night", weather: "59°F • Clear Evening",
-      activity: "Land at Haneda (3:25 PM JST). Transit to Citadines Shinjuku buffer hotel.",
-      tip: "Pass immigration, activate digital Suica in Apple Wallet, and grab an easy dinner at a conbini before sleep.",
+      activity: "Land at Haneda (3:25 PM JST). Transit to Premier Hotel -CABIN- Shinjuku buffer hotel.",
+      tip: "Pass immigration, activate digital Suica in Apple Wallet, and grab an easy dinner in Kabukicho before sleep.",
       products: localProducts, activeMilestone: localMilestone, rawDocText: txt,
-      expandedIntel: [{ icon: "🛬", category: "Arrival Logistics", content: "• Haneda Terminal 3 arrival @ 3:25 PM.\n• Transit: Keikyu Line to Shinagawa or Tokyo Monorail to Hamamatsucho, then JR Yamanote to Shinjuku.\n• Check in: Citadines Shinjuku Tokyo (1-28-13 Shinjuku)." }]
+      expandedIntel: [{ icon: "🛬", category: "Arrival Logistics", content: "• Haneda Terminal 3 arrival @ 3:25 PM.\n• Transit: Keikyu Line to Shinagawa or Tokyo Monorail to Hamamatsucho, then JR Yamanote to Shinjuku.\n• Check in: Premier Hotel -CABIN- Shinjuku (2-40-3 Kabukicho)." }]
     },
     "2027-03-23": {
       city: "Tokyo", day: "Tokyo Transfer Day", weather: "61°F • Mild",
-      activity: "Transfer luggage from Citadines to Hotel Groove Shinjuku (check-in 3:00 PM).",
+      activity: "Transfer luggage from Premier Hotel Cabin to Hotel Groove Shinjuku (check-in 3:00 PM).",
       tip: "Take it easy today. Shake off jet lag, explore Kabukicho and Shinjuku Gyoen, and get a solid night's sleep.",
       products: localProducts, activeMilestone: localMilestone, rawDocText: txt,
-      expandedIntel: [{ icon: "🏨", category: "Hotel Transfer", content: "• Check out of Citadines Shinjuku by 11:00 AM.\n• Move to Hotel Groove Shinjuku (Tokyu Kabukicho Tower, 1-29-1 Kabukicho). Check-in opens 3:00 PM.\n• Tomorrow morning starts early at 8:00 AM for Mt. Fuji!" }]
+      expandedIntel: [{ icon: "🏨", category: "Hotel Transfer", content: "• Check out of Premier Hotel -CABIN- Shinjuku by 11:00 AM.\n• Move 300m south to Hotel Groove Shinjuku (Tokyu Kabukicho Tower, 1-29-1 Kabukicho). Check-in opens 3:00 PM.\n• Tomorrow morning starts early at 8:00 AM for Mt. Fuji!" }]
     },
     "2027-03-24": {
       city: "Tokyo & Hakone", day: "SideQuests Day 1 • Mt. Fuji & Welcome", weather: "57°F • Crisp Mountain Air",

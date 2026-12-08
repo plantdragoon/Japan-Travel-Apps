@@ -241,7 +241,7 @@ const FLIGHT_RESERVATION = {
 
 // -------------------------------------------------------------
 // VERIFIED ITINERARY & BASECAMPS (HOTELS & ACTIVITIES)
-// Zero references to buffer night: unified Tokyo base is Hotel Groove Shinjuku
+// Verified itinerary & basecamps (Premier Hotel Cabin for Mar 22 buffer, Hotel Groove for Mar 23-26 tour)
 // -------------------------------------------------------------
 const TRIP_SCHEDULE = {
   "2027-03-21": {
@@ -262,25 +262,27 @@ const TRIP_SCHEDULE = {
     city: "Tokyo",
     region: "Shinjuku (Arrival Night)",
     mapQuery: "Premier Hotel -CABIN- Shinjuku",
-    statusSummary: "Josh landed at Tokyo Haneda Airport (3:25 PM JST)! Headed to Premier Hotel -CABIN- Shinjuku to check in, unpack, explore local Shinjuku, and rest up before the tour kicks off tomorrow.",
-    mediumSummary: "Landed at Tokyo Haneda! Heading to Citadines Shinjuku to check in & rest.",
-    todaysFocus: "Haneda arrival transit, digital Suica activation, dinner in Shinjuku, and settling into Citadines Shinjuku.",
+    statusSummary: "Josh landed at Tokyo Haneda Airport (3:25 PM JST)! Headed to Premier Hotel -CABIN- Shinjuku in Kabukicho to check in, unpack, explore local Shinjuku, and rest up.",
+    mediumSummary: "Landed at Tokyo Haneda! Heading to Premier Hotel Cabin to check in & rest.",
+    todaysFocus: "Haneda arrival transit, digital Suica activation, dinner in Kabukicho, and settling into Premier Hotel Cabin.",
     hotel: {
       name: "Premier Hotel -CABIN- Shinjuku",
-      address: "1-28-13 Shinjuku, Shinjuku City, Tokyo 160-0022",
-      addressJa: "東京都新宿区新宿1-28-13",
-      phone: "+81 3-5379-7208"
+      fullName: "Premier Hotel -CABIN- Shinjuku",
+      address: "2-40-3 Kabukicho, Shinjuku City, Tokyo 160-0021",
+      addressJa: "東京都新宿区歌舞伎町2-40-3",
+      phone: "+81 3-3205-6300"
     }
   },
   "2027-03-23": {
     city: "Tokyo",
     region: "Kabukicho & Shinjuku",
     mapQuery: "Hotel Groove Shinjuku",
-    statusSummary: "Josh checked out of Citadines Shinjuku and transferred to Hotel Groove Shinjuku in Kabukicho! Visiting Shinjuku Gyoen National Garden and joining the tour orientation.",
+    statusSummary: "Josh checked out of Premier Hotel Cabin and transferred 300m south to Hotel Groove Shinjuku in Tokyu Kabukicho Tower! Exploring Shinjuku Gyoen National Garden before tour orientation.",
     mediumSummary: "Transferred to Hotel Groove Kabukicho. Garden walk & tour orientation.",
-    todaysFocus: "Hotel transfer to Hotel Groove Shinjuku, Shinjuku Gyoen gardens, tour orientation meetup.",
+    todaysFocus: "Morning checkout from Premier Hotel Cabin, Shinjuku Gyoen gardens, transfer to Hotel Groove Shinjuku (check-in 3:00 PM).",
     hotel: {
       name: "Hotel Groove Shinjuku (Tokyu Kabukicho Tower)",
+      fullName: "Hotel Groove Shinjuku (Tokyu Kabukicho Tower)",
       address: "1-29-1 Kabukicho, Shinjuku City, Tokyo 160-0021",
       addressJa: "東京都新宿区歌舞伎町1-29-1 東急歌舞伎町タワー",
       phone: "+81 3-6233-8888"
@@ -733,10 +735,10 @@ async function makeWidget(family = "medium") {
 
   let info = await loadCurrentStatus();
 
-  // Premium Deep Slate / Indigo Theme
+  // Classic FF7 Materia UI Window Blue Theme
   let bg = new LinearGradient();
-  bg.locations = [0, 1];
-  bg.colors = [new Color("#0f172a"), new Color("#090d16")];
+  bg.locations = [0, 0.48, 1];
+  bg.colors = [new Color("#0052B4"), new Color("#001E6C"), new Color("#02082E")];
   w.backgroundGradient = bg;
 
   // Dynamic JST & Local Time Resolution (Josh Standard Time vs Japan Standard Time)
@@ -837,7 +839,7 @@ async function makeWidget(family = "medium") {
     // 1. Header (Title + City Tag)
     let titleTxt = left.addText("WHERE'S JOSH? 🇯🇵");
     titleTxt.font = Font.heavySystemFont(9);
-    titleTxt.textColor = new Color("#94a3b8");
+    titleTxt.textColor = new Color("#67e8f9");
     titleTxt.minimumScaleFactor = 0.85;
 
     let cityTxt = left.addText(info.city.toUpperCase());
@@ -851,10 +853,10 @@ async function makeWidget(family = "medium") {
     // 2. Pixel Josh Sprite & Status Badge (Tap to text Josh directly)
     let cBar = left.addStack();
     cBar.layoutHorizontally();
-    cBar.backgroundColor = new Color("#162032", 0.95);
-    cBar.cornerRadius = 8;
-    cBar.borderWidth = 1;
-    cBar.borderColor = new Color(contactStatus.color, 0.45);
+    cBar.backgroundColor = new Color("#04154f", 0.92);
+    cBar.cornerRadius = 5;
+    cBar.borderWidth = 1.5;
+    cBar.borderColor = new Color(contactStatus.color, 0.8);
     cBar.setPadding(6, 8, 6, 8);
     cBar.url = "sms:";
 
@@ -880,7 +882,7 @@ async function makeWidget(family = "medium") {
       (contactStatus.key === "dining" ? "Dinner in Tokyo" : "Active in Tokyo");
     let cNote = cInfo.addText(cNoteText);
     cNote.font = Font.mediumSystemFont(8);
-    cNote.textColor = new Color("#cbd5e1");
+    cNote.textColor = new Color("#dce8ff");
     cNote.lineLimit = 1;
     cNote.minimumScaleFactor = 0.8;
 
@@ -894,19 +896,21 @@ async function makeWidget(family = "medium") {
     // 3. Compact Dual Clocks (Josh JST vs Local Time)
     let clockBox = left.addStack();
     clockBox.layoutVertically();
-    clockBox.backgroundColor = new Color("#131a29", 0.85);
-    clockBox.cornerRadius = 7;
+    clockBox.backgroundColor = new Color("#03103d", 0.9);
+    clockBox.cornerRadius = 5;
+    clockBox.borderWidth = 1.25;
+    clockBox.borderColor = new Color("#d6e4ff", 0.65);
     clockBox.setPadding(6, 8, 6, 8);
 
     let jstRow = clockBox.addStack();
     jstRow.layoutHorizontally();
     let jstLbl = jstRow.addText(joshZone.label);
     jstLbl.font = Font.boldSystemFont(8);
-    jstLbl.textColor = new Color("#94a3b8");
+    jstLbl.textColor = new Color("#67e8f9");
     jstRow.addSpacer();
     let jstVal = jstRow.addText(joshTime);
     jstVal.font = Font.boldSystemFont(9.5);
-    jstVal.textColor = new Color("#ffd166");
+    jstVal.textColor = new Color("#ffe066");
 
     clockBox.addSpacer(3);
 
@@ -914,11 +918,11 @@ async function makeWidget(family = "medium") {
     locRow.layoutHorizontally();
     let locLbl = locRow.addText("YOUR TIME");
     locLbl.font = Font.mediumSystemFont(7.5);
-    locLbl.textColor = new Color("#64748b");
+    locLbl.textColor = new Color("#9eb8e8");
     locRow.addSpacer();
     let locVal = locRow.addText(localTime);
     locVal.font = Font.mediumSystemFont(8.5);
-    locVal.textColor = new Color("#cbd5e1");
+    locVal.textColor = new Color("#ffffff");
 
     // =========================================================
     // DIVIDER GUTTER
@@ -934,8 +938,10 @@ async function makeWidget(family = "medium") {
     // 1. Status & Itinerary Focus Card (Tap opens Full Timeline sheet)
     let fCard = right.addStack();
     fCard.layoutVertically();
-    fCard.backgroundColor = new Color("#162032");
-    fCard.cornerRadius = 8;
+    fCard.backgroundColor = new Color("#041654", 0.9);
+    fCard.cornerRadius = 5;
+    fCard.borderWidth = 1.5;
+    fCard.borderColor = new Color("#d6e4ff", 0.78);
     fCard.setPadding(7, 10, 7, 10);
     fCard.url = getActionUrl("timeline");
 
@@ -944,14 +950,14 @@ async function makeWidget(family = "medium") {
     fHeader.url = getActionUrl("timeline");
     let fHeadTxt = fHeader.addText("📍 STATUS & ITINERARY");
     fHeadTxt.font = Font.heavySystemFont(8);
-    fHeadTxt.textColor = new Color("#93c5fd");
+    fHeadTxt.textColor = new Color("#67e8f9");
     fHeadTxt.url = getActionUrl("timeline");
 
     fHeader.addSpacer();
 
     let fTap = fHeader.addText("Tour ↗");
     fTap.font = Font.boldSystemFont(8);
-    fTap.textColor = new Color("#ffd166");
+    fTap.textColor = new Color("#ffe066");
     fTap.url = getActionUrl("timeline");
 
     fCard.addSpacer(3);
@@ -969,10 +975,10 @@ async function makeWidget(family = "medium") {
     let isHome = (info.hotel.phone === "N/A" || info.hotel.name.includes("Little Rock"));
     let hBox = right.addStack();
     hBox.layoutHorizontally();
-    hBox.backgroundColor = new Color("#131a29");
-    hBox.cornerRadius = 7;
-    hBox.borderWidth = 1;
-    hBox.borderColor = new Color("#ffd166", 0.3);
+    hBox.backgroundColor = new Color("#03103d", 0.92);
+    hBox.cornerRadius = 5;
+    hBox.borderWidth = 1.5;
+    hBox.borderColor = new Color("#ffe066", 0.65);
     hBox.setPadding(6, 9, 6, 9);
     hBox.url = getActionUrl("hotel");
 
@@ -985,12 +991,12 @@ async function makeWidget(family = "medium") {
 
     let hLabel = hInfo.addText(isHome ? "HOME BASECAMP" : "HOTEL BASECAMP");
     hLabel.font = Font.heavySystemFont(7);
-    hLabel.textColor = new Color("#ffd166");
+    hLabel.textColor = new Color("#ffe066");
     hLabel.url = getActionUrl("hotel");
 
     let hName = hInfo.addText(info.hotel.name);
     hName.font = Font.boldSystemFont(8.5);
-    hName.textColor = new Color("#f1f5f9");
+    hName.textColor = Color.white();
     hName.lineLimit = 1;
     hName.minimumScaleFactor = 0.75;
     hName.url = getActionUrl("hotel");
@@ -998,13 +1004,15 @@ async function makeWidget(family = "medium") {
     hBox.addSpacer();
 
     let hBtn = hBox.addStack();
-    hBtn.backgroundColor = new Color("#27272a");
+    hBtn.backgroundColor = new Color("#003d99");
+    hBtn.borderWidth = 1;
+    hBtn.borderColor = new Color("#d6e4ff", 0.65);
     hBtn.cornerRadius = 4;
     hBtn.setPadding(2, 5, 2, 5);
     hBtn.url = getActionUrl("hotel");
     let hBtnTxt = hBtn.addText("↗");
     hBtnTxt.font = Font.boldSystemFont(9);
-    hBtnTxt.textColor = new Color("#ffd166");
+    hBtnTxt.textColor = new Color("#ffe066");
     hBtnTxt.url = getActionUrl("hotel");
 
     right.addSpacer(7);
@@ -1017,16 +1025,16 @@ async function makeWidget(family = "medium") {
     let btnEmerg = bRow.addStack();
     btnEmerg.layoutHorizontally();
     btnEmerg.centerAlignContent();
-    btnEmerg.backgroundColor = new Color("#2d1217");
-    btnEmerg.borderColor = new Color("#ef4444", 0.55);
-    btnEmerg.borderWidth = 1;
-    btnEmerg.cornerRadius = 6;
+    btnEmerg.backgroundColor = new Color("#4d0a16");
+    btnEmerg.borderColor = new Color("#ff8a95", 0.85);
+    btnEmerg.borderWidth = 1.5;
+    btnEmerg.cornerRadius = 5;
     btnEmerg.setPadding(5, 5, 5, 5);
     btnEmerg.url = getActionUrl("emergency");
     btnEmerg.addSpacer();
     let mEmergTxt = btnEmerg.addText("🚨 Emergency");
     mEmergTxt.font = Font.boldSystemFont(8);
-    mEmergTxt.textColor = new Color("#fca5a5");
+    mEmergTxt.textColor = new Color("#ff99a2");
     mEmergTxt.lineLimit = 1;
     mEmergTxt.minimumScaleFactor = 0.65;
     mEmergTxt.url = getActionUrl("emergency");
@@ -1039,17 +1047,17 @@ async function makeWidget(family = "medium") {
     let btnFlights = bRow.addStack();
     btnFlights.layoutHorizontally();
     btnFlights.centerAlignContent();
-    btnFlights.backgroundColor = new Color("#1e3a5f");
-    btnFlights.borderWidth = 1;
-    btnFlights.borderColor = new Color("#3b82f6", 0.4);
-    btnFlights.cornerRadius = 6;
+    btnFlights.backgroundColor = new Color("#003e9e");
+    btnFlights.borderWidth = 1.5;
+    btnFlights.borderColor = new Color("#d6e4ff", 0.8);
+    btnFlights.cornerRadius = 5;
     btnFlights.setPadding(5, 5, 5, 5);
     btnFlights.url = getFlightUrl(now);
     btnFlights.addSpacer();
     let flightBtnLabel = "✈️ Flights";
     let mFlightTxt = btnFlights.addText(flightBtnLabel);
     mFlightTxt.font = Font.boldSystemFont(8);
-    mFlightTxt.textColor = new Color("#93c5fd");
+    mFlightTxt.textColor = new Color("#67e8f9");
     mFlightTxt.lineLimit = 1;
     mFlightTxt.minimumScaleFactor = 0.65;
     mFlightTxt.url = getFlightUrl(now);
@@ -1069,7 +1077,7 @@ async function makeWidget(family = "medium") {
   hLeft.layoutVertically();
   let titleTxt = hLeft.addText("WHERE'S JOSH? 🇯🇵");
   titleTxt.font = Font.heavySystemFont(11);
-  titleTxt.textColor = new Color("#94a3b8");
+  titleTxt.textColor = new Color("#67e8f9");
 
   let cityTxt = hLeft.addText(info.city.toUpperCase());
   cityTxt.font = Font.heavySystemFont(18);
@@ -1082,12 +1090,12 @@ async function makeWidget(family = "medium") {
 
   let clockTxt = hRight.addText(joshZone.label + ": " + joshTime);
   clockTxt.font = Font.boldSystemFont(11);
-  clockTxt.textColor = new Color("#ffd166");
+  clockTxt.textColor = new Color("#ffe066");
   clockTxt.rightAlignText();
 
   let homeClock = hRight.addText("YOUR TIME: " + localTime);
   homeClock.font = Font.mediumSystemFont(9);
-  homeClock.textColor = new Color("#64748b");
+  homeClock.textColor = new Color("#dce8ff");
   homeClock.rightAlignText();
 
   w.addSpacer(7);
@@ -1095,10 +1103,10 @@ async function makeWidget(family = "medium") {
   // Row 2: Retro 8-Bit Pixel Josh Contact Status Bar (Tap to text Josh directly)
   let cBar = w.addStack();
   cBar.layoutHorizontally();
-  cBar.backgroundColor = new Color("#162032", 0.9);
-  cBar.cornerRadius = 8;
-  cBar.borderWidth = 1;
-  cBar.borderColor = new Color(contactStatus.color, 0.45);
+  cBar.backgroundColor = new Color("#04154f", 0.92);
+  cBar.cornerRadius = 5;
+  cBar.borderWidth = 1.5;
+  cBar.borderColor = new Color(contactStatus.color, 0.8);
   cBar.setPadding(6, 8, 6, 8);
   cBar.url = "sms:";
 
@@ -1117,26 +1125,30 @@ async function makeWidget(family = "medium") {
 
   let cNote = cInfo.addText(contactStatus.text);
   cNote.font = Font.mediumSystemFont(8.5);
-  cNote.textColor = new Color("#cbd5e1");
+  cNote.textColor = new Color("#dce8ff");
   cNote.lineLimit = 1;
 
   cBar.addSpacer();
 
   let cBtn = cBar.addStack();
-  cBtn.backgroundColor = new Color("#1e3a5f");
-  cBtn.cornerRadius = 5;
+  cBtn.backgroundColor = new Color("#003e9e");
+  cBtn.borderWidth = 1;
+  cBtn.borderColor = new Color("#d6e4ff", 0.7);
+  cBtn.cornerRadius = 4;
   cBtn.setPadding(3, 7, 3, 7);
   let cBtnTxt = cBtn.addText("💬 Text");
   cBtnTxt.font = Font.boldSystemFont(8.5);
-  cBtnTxt.textColor = new Color("#93c5fd");
+  cBtnTxt.textColor = new Color("#67e8f9");
 
   w.addSpacer(8);
 
   // Row 3: Status & Itinerary Focus Card (Tap opens Full Timeline)
   let fCard = w.addStack();
   fCard.layoutVertically();
-  fCard.backgroundColor = new Color("#162032");
-  fCard.cornerRadius = 10;
+  fCard.backgroundColor = new Color("#041654", 0.92);
+  fCard.cornerRadius = 6;
+  fCard.borderWidth = 1.5;
+  fCard.borderColor = new Color("#d6e4ff", 0.82);
   fCard.setPadding(9, 12, 9, 12);
   fCard.url = getActionUrl("timeline");
 
@@ -1147,14 +1159,14 @@ async function makeWidget(family = "medium") {
   fIcon.font = Font.boldSystemFont(10);
   let fHeadTxt = fHeader.addText("CURRENT STATUS & ITINERARY");
   fHeadTxt.font = Font.heavySystemFont(8);
-  fHeadTxt.textColor = new Color("#93c5fd");
+  fHeadTxt.textColor = new Color("#67e8f9");
   fHeadTxt.url = getActionUrl("timeline");
 
   fHeader.addSpacer();
 
   let fTap = fHeader.addText("Full Tour ↗");
   fTap.font = Font.boldSystemFont(8);
-  fTap.textColor = new Color("#ffd166");
+  fTap.textColor = new Color("#ffe066");
   fTap.url = getActionUrl("timeline");
 
   fCard.addSpacer(3);
@@ -1172,8 +1184,10 @@ async function makeWidget(family = "medium") {
   let isHomeLrg = (info.hotel.phone === "N/A" || info.hotel.name.includes("Little Rock"));
   let hBox = w.addStack();
   hBox.layoutHorizontally();
-  hBox.backgroundColor = new Color("#131a29");
-  hBox.cornerRadius = 7;
+  hBox.backgroundColor = new Color("#03103d", 0.92);
+  hBox.cornerRadius = 5;
+  hBox.borderWidth = 1.5;
+  hBox.borderColor = new Color("#ffe066", 0.65);
   hBox.setPadding(6, 10, 6, 10);
   hBox.url = getActionUrl("hotel");
 
@@ -1182,7 +1196,7 @@ async function makeWidget(family = "medium") {
 
   let hName = hBox.addText(isHomeLrg ? "Home Base: Little Rock, AR" : info.hotel.name);
   hName.font = Font.boldSystemFont(10);
-  hName.textColor = new Color("#e2e8f0");
+  hName.textColor = Color.white();
   hName.lineLimit = 1;
   hName.url = getActionUrl("hotel");
 
@@ -1190,7 +1204,7 @@ async function makeWidget(family = "medium") {
 
   let hPhone = hBox.addText(isHomeLrg ? "Base Info ↗" : "View Hotel ↗");
   hPhone.font = Font.semiboldSystemFont(9);
-  hPhone.textColor = new Color("#ffd166");
+  hPhone.textColor = new Color("#ffe066");
   hPhone.url = getActionUrl("hotel");
 
   w.addSpacer(9);
@@ -1201,16 +1215,16 @@ async function makeWidget(family = "medium") {
 
   // 1. Direct Emergency Information Page
   let btnEmerg = bRow.addStack();
-  btnEmerg.backgroundColor = new Color("#2d1217");
-  btnEmerg.borderColor = new Color("#ef4444", 0.55);
-  btnEmerg.borderWidth = 1;
-  btnEmerg.cornerRadius = 6;
+  btnEmerg.backgroundColor = new Color("#4d0a16");
+  btnEmerg.borderColor = new Color("#ff8a95", 0.85);
+  btnEmerg.borderWidth = 1.5;
+  btnEmerg.cornerRadius = 5;
   btnEmerg.setPadding(6, 12, 6, 12);
   btnEmerg.url = getActionUrl("emergency");
 
   let mEmergTxt = btnEmerg.addText("🚨 Emergency & Safety Hub");
   mEmergTxt.font = Font.boldSystemFont(9.5);
-  mEmergTxt.textColor = new Color("#fca5a5");
+  mEmergTxt.textColor = new Color("#ff99a2");
   mEmergTxt.url = getActionUrl("emergency");
 
   bRow.addSpacer();
@@ -1218,16 +1232,16 @@ async function makeWidget(family = "medium") {
   // 2. Direct Live Flight Tracker on FlightAware (Opens in user's default browser)
   let flightTracker = getActiveFlightTracker(now);
   let btnFlights = bRow.addStack();
-  btnFlights.backgroundColor = new Color("#1e3a5f");
-  btnFlights.borderWidth = 1;
-  btnFlights.borderColor = new Color("#3b82f6", 0.45);
-  btnFlights.cornerRadius = 6;
+  btnFlights.backgroundColor = new Color("#003e9e");
+  btnFlights.borderWidth = 1.5;
+  btnFlights.borderColor = new Color("#d6e4ff", 0.82);
+  btnFlights.cornerRadius = 5;
   btnFlights.setPadding(6, 12, 6, 12);
   btnFlights.url = getFlightUrl(now);
   let flightBtnLabel = "✈️ Flight Tracker";
   let mFlightTxt = btnFlights.addText(flightBtnLabel);
   mFlightTxt.font = Font.boldSystemFont(9.5);
-  mFlightTxt.textColor = new Color("#93c5fd");
+  mFlightTxt.textColor = new Color("#67e8f9");
   mFlightTxt.url = getFlightUrl(now);
 
   return w;
@@ -1592,41 +1606,47 @@ async function showEmergencySheet(info) {
         * { box-sizing: border-box; }
         body {
           margin: 0; padding: 20px 16px 40px 16px;
-          background-color: #0b0f17; color: #f1f5f9;
-          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+          background: #04060e radial-gradient(ellipse 85% 45% at 50% 0%, rgba(239, 68, 68, 0.16), rgba(0, 72, 180, 0.16), transparent 72%) no-repeat;
+          color: #ffffff;
+          font-family: -apple-system, BlinkMacSystemFont, "Chakra Petch", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
         }
         ${getPixelCssAnimations()}
         .header { text-align: center; margin-bottom: 20px; }
         .badge {
-          display: inline-block; background: rgba(239, 68, 68, 0.15);
-          color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4);
-          border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 700;
-          letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px;
+          display: inline-block; background: linear-gradient(160deg, #7f1d1d 0%, #3b080e 100%);
+          color: #ff99a2; border: 1.5px solid #ff8a95;
+          border-radius: 5px; padding: 4px 10px; font-size: 11px; font-weight: 700;
+          letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px;
+          text-shadow: 1.5px 1.5px 0 #000;
         }
-        .title { font-size: 22px; font-weight: 800; margin: 0 0 4px 0; color: #ffffff; }
-        .subtitle { font-size: 12px; color: #94a3b8; }
+        .title { font-size: 24px; font-weight: 800; margin: 0 0 4px 0; color: #ffffff; text-shadow: 2px 2px 0 #000; }
+        .subtitle { font-size: 12px; color: #9eb8e8; }
         .card {
-          background: #141b29; border: 1px solid #243047; border-radius: 12px;
+          background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
+          border: 2px solid #d6e4ff; border-radius: 6px;
+          box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 18px rgba(0,0,0,0.55);
           padding: 14px; margin-bottom: 14px;
         }
-        .card-title { font-size: 13px; font-weight: 800; color: #ffd166; text-transform: uppercase; margin-bottom: 8px; }
+        .card-title { font-size: 13px; font-weight: 800; color: #67e8f9; text-transform: uppercase; margin-bottom: 8px; text-shadow: 1.5px 1.5px 0 #000; letter-spacing: 0.04em; }
         .emerg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
         .btn {
           display: block; text-align: center; text-decoration: none; padding: 10px 8px;
-          border-radius: 8px; font-size: 12px; font-weight: 700;
+          border-radius: 5px; font-size: 12px; font-weight: 700; text-shadow: 1.5px 1.5px 0 #000;
+          box-shadow: inset 0 0 0 1px rgba(3, 8, 36, 0.85), 0 3px 8px rgba(0,0,0,0.4);
         }
-        .btn-red { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
-        .btn-blue { background: #1e3a5f; color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4); }
-        .btn-green { background: #064e3b; color: #6ee7b7; border: 1px solid #059669; }
-        .btn-slate { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
+        .btn-red { background: linear-gradient(160deg, #7f1d1d 0%, #3b080e 100%); color: #ff99a2; border: 1.5px solid #ff8a95; }
+        .btn-blue { background: linear-gradient(155deg, #0058c4 0%, #001f73 100%); color: #67e8f9; border: 1.5px solid #d6e4ff; }
+        .btn-green { background: linear-gradient(160deg, #065f46 0%, #022c22 100%); color: #6ee7b7; border: 1.5px solid #6ee7b7; }
+        .btn-slate { background: linear-gradient(155deg, #2b374b 0%, #111622 100%); color: #dce8ff; border: 1.5px solid #d6e4ff; }
         .phrase-card {
-          background: #0f1420; border-radius: 8px; padding: 8px 10px; margin-top: 6px;
-          font-size: 11px; line-height: 1.4; border-left: 3px solid #fca5a5;
+          background: linear-gradient(160deg, rgba(0, 42, 130, 0.92) 0%, rgba(0, 12, 58, 0.96) 100%);
+          border: 1px solid rgba(214, 228, 255, 0.35); border-radius: 5px; padding: 8px 10px; margin-top: 6px;
+          font-size: 11px; line-height: 1.4; border-left: 3px solid #ff8a95;
         }
         .phrase-en { font-weight: 700; color: #ffffff; }
-        .phrase-ja { color: #fca5a5; font-size: 12px; margin-top: 2px; }
-        .phrase-romaji { color: #94a3b8; font-size: 10px; font-style: italic; }
-        .footer-note { text-align: center; font-size: 11px; color: #64748b; margin-top: 24px; line-height: 1.5; }
+        .phrase-ja { color: #ff99a2; font-size: 12px; margin-top: 2px; font-weight: 600; }
+        .phrase-romaji { color: #9eb8e8; font-size: 10px; font-style: italic; }
+        .footer-note { text-align: center; font-size: 11px; color: #9eb8e8; margin-top: 24px; line-height: 1.5; }
       </style>
     </head>
     <body>
@@ -1743,34 +1763,39 @@ async function showHotelSheet(info) {
         * { box-sizing: border-box; }
         body {
           margin: 0; padding: 20px 16px 40px 16px;
-          background-color: #0b0f17; color: #f1f5f9;
-          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+          background: #04060e radial-gradient(ellipse 85% 45% at 50% 0%, rgba(16, 185, 129, 0.14), rgba(0, 72, 180, 0.16), transparent 72%) no-repeat;
+          color: #ffffff;
+          font-family: -apple-system, BlinkMacSystemFont, "Chakra Petch", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
         }
         .header { text-align: center; margin-bottom: 20px; }
         .badge {
-          display: inline-block; background: rgba(255, 209, 102, 0.15);
-          color: #ffd166; border: 1px solid rgba(255, 209, 102, 0.35);
-          border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 700;
-          letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px;
+          display: inline-block; background: linear-gradient(155deg, #0058c4 0%, #002382 100%);
+          color: #ffe066; border: 1.5px solid #d6e4ff;
+          border-radius: 5px; padding: 4px 10px; font-size: 11px; font-weight: 700;
+          letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px;
+          text-shadow: 1.5px 1.5px 0 #000;
         }
-        .title { font-size: 22px; font-weight: 800; margin: 0 0 4px 0; color: #ffffff; }
-        .subtitle { font-size: 12px; color: #94a3b8; }
+        .title { font-size: 24px; font-weight: 800; margin: 0 0 4px 0; color: #ffffff; text-shadow: 2px 2px 0 #000; }
+        .subtitle { font-size: 12px; color: #9eb8e8; }
         .card {
-          background: #141b29; border: 1px solid #243047; border-radius: 12px;
+          background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
+          border: 2px solid #d6e4ff; border-radius: 6px;
+          box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 18px rgba(0,0,0,0.55);
           padding: 16px; margin-bottom: 14px;
         }
-        .card-title { font-size: 13px; font-weight: 800; color: #ffd166; text-transform: uppercase; margin-bottom: 10px; }
-        .hotel-name { font-size: 18px; font-weight: 800; color: #ffffff; margin-bottom: 6px; }
-        .hotel-addr { font-size: 13px; color: #cbd5e1; line-height: 1.45; }
-        .hotel-ja { font-size: 13px; color: #94a3b8; font-family: sans-serif; margin-top: 6px; }
+        .card-title { font-size: 13px; font-weight: 800; color: #67e8f9; text-transform: uppercase; margin-bottom: 10px; text-shadow: 1.5px 1.5px 0 #000; letter-spacing: 0.04em; }
+        .hotel-name { font-size: 18px; font-weight: 800; color: #ffffff; margin-bottom: 6px; text-shadow: 1.5px 1.5px 0 #000; }
+        .hotel-addr { font-size: 13px; color: #dce8ff; line-height: 1.45; }
+        .hotel-ja { font-size: 13px; color: #9eb8e8; font-family: sans-serif; margin-top: 6px; }
         .actions-row { display: flex; gap: 8px; margin-top: 16px; }
         .btn {
           flex: 1; text-align: center; text-decoration: none; padding: 12px;
-          border-radius: 8px; font-size: 12px; font-weight: 700;
+          border-radius: 5px; font-size: 12px; font-weight: 700; text-shadow: 1.5px 1.5px 0 #000;
+          box-shadow: inset 0 0 0 1px rgba(3, 8, 36, 0.85), 0 3px 8px rgba(0,0,0,0.4);
         }
-        .btn-blue { background: #1e3a5f; color: #93c5fd; }
-        .btn-green { background: #064e3b; color: #6ee7b7; border: 1px solid #059669; }
-        .footer-note { text-align: center; font-size: 11px; color: #64748b; margin-top: 24px; line-height: 1.5; }
+        .btn-blue { background: linear-gradient(155deg, #0058c4 0%, #001f73 100%); color: #67e8f9; border: 1.5px solid #d6e4ff; }
+        .btn-green { background: linear-gradient(160deg, #065f46 0%, #022c22 100%); color: #6ee7b7; border: 1.5px solid #6ee7b7; }
+        .footer-note { text-align: center; font-size: 11px; color: #9eb8e8; margin-top: 24px; line-height: 1.5; }
       </style>
     </head>
     <body>
@@ -1862,34 +1887,40 @@ async function showTimelineSheet() {
         * { box-sizing: border-box; }
         body {
           margin: 0; padding: 20px 16px 40px 16px;
-          background-color: #0b0f17; color: #f1f5f9;
-          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+          background: #04060e radial-gradient(ellipse 85% 45% at 50% 0%, rgba(16, 185, 129, 0.14), rgba(0, 72, 180, 0.16), transparent 72%) no-repeat;
+          color: #ffffff;
+          font-family: -apple-system, BlinkMacSystemFont, "Chakra Petch", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
         }
         .header { text-align: center; margin-bottom: 20px; }
         .badge {
-          display: inline-block; background: rgba(255, 209, 102, 0.15);
-          color: #ffd166; border: 1px solid rgba(255, 209, 102, 0.35);
-          border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 700;
-          letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px;
+          display: inline-block; background: linear-gradient(155deg, #0058c4 0%, #002382 100%);
+          color: #ffe066; border: 1.5px solid #d6e4ff;
+          border-radius: 5px; padding: 4px 10px; font-size: 11px; font-weight: 700;
+          letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px;
+          text-shadow: 1.5px 1.5px 0 #000;
         }
-        .title { font-size: 22px; font-weight: 800; margin: 0 0 4px 0; color: #ffffff; }
-        .subtitle { font-size: 12px; color: #94a3b8; }
+        .title { font-size: 24px; font-weight: 800; margin: 0 0 4px 0; color: #ffffff; text-shadow: 2px 2px 0 #000; }
+        .subtitle { font-size: 12px; color: #9eb8e8; }
         .day-row {
-          display: flex; gap: 12px; margin-bottom: 14px; background: #131a27;
-          border: 1px solid #1f2a3f; border-radius: 12px; padding: 12px;
+          display: flex; gap: 12px; margin-bottom: 14px;
+          background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
+          border: 2px solid #d6e4ff; border-radius: 6px; padding: 12px;
+          box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 16px rgba(0,0,0,0.5);
         }
         .date-badge {
-          font-size: 12px; font-weight: 900; color: #ffd166;
-          background: rgba(255, 209, 102, 0.12); border-radius: 8px;
+          font-size: 12px; font-weight: 900; color: #ffe066;
+          background: linear-gradient(160deg, rgba(0, 42, 130, 0.94), rgba(0, 12, 58, 0.96));
+          border: 1.5px solid rgba(255, 224, 102, 0.7); border-radius: 5px;
           padding: 8px 10px; align-self: flex-start; text-align: center;
+          text-shadow: 1.5px 1.5px 0 #000;
         }
         .day-content { flex: 1; }
-        .day-city { font-size: 12px; font-weight: 800; color: #ffffff; margin-bottom: 3px; }
-        .day-region { font-size: 11px; color: #93c5fd; font-weight: 600; }
-        .day-summary { font-size: 12px; color: #cbd5e1; line-height: 1.45; margin-bottom: 6px; }
-        .day-focus { font-size: 11px; color: #94a3b8; margin-bottom: 6px; line-height: 1.4; }
-        .day-hotel { font-size: 11px; font-weight: 600; color: #ffd166; }
-        .footer-note { text-align: center; font-size: 11px; color: #64748b; margin-top: 24px; }
+        .day-city { font-size: 12px; font-weight: 800; color: #ffffff; margin-bottom: 3px; text-shadow: 1.5px 1.5px 0 #000; }
+        .day-region { font-size: 11px; color: #67e8f9; font-weight: 700; }
+        .day-summary { font-size: 12px; color: #dce8ff; line-height: 1.45; margin-bottom: 6px; }
+        .day-focus { font-size: 11px; color: #9eb8e8; margin-bottom: 6px; line-height: 1.4; }
+        .day-hotel { font-size: 11px; font-weight: 700; color: #ffe066; text-shadow: 1px 1px 0 #000; }
+        .footer-note { text-align: center; font-size: 11px; color: #9eb8e8; margin-top: 24px; }
       </style>
     </head>
     <body>
@@ -1902,7 +1933,7 @@ async function showTimelineSheet() {
       ${daysHtml}
 
       <div style="text-align: center; margin: 24px 0 10px 0;">
-        <a href="${WEB_DASHBOARD_URL}" style="display: inline-block; background: #2563eb; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 700; padding: 10px 18px; border-radius: 8px; box-shadow: 0 2px 8px rgba(37,99,235,0.4);">🌐 Open Live Web Tracker Dashboard ↗</a>
+        <a href="${WEB_DASHBOARD_URL}" style="display: inline-block; background: linear-gradient(145deg, #0066db 0%, #002a8f 100%); border: 1.5px solid #d6e4ff; color: #ffe066; text-decoration: none; font-size: 13px; font-weight: 700; padding: 10px 18px; border-radius: 5px; text-shadow: 1.5px 1.5px 0 #000; box-shadow: inset 0 0 0 1px rgba(3, 8, 36, 0.85), 0 4px 12px rgba(0,0,0,0.5);">🌐 Open Live Web Tracker Dashboard ↗</a>
       </div>
 
       <div class="footer-note">
@@ -2020,63 +2051,74 @@ async function showFlightsSheet() {
         * { box-sizing: border-box; }
         body {
           margin: 0; padding: 20px 16px 40px 16px;
-          background-color: #0b0f17; color: #f1f5f9;
-          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+          background: #04060e radial-gradient(ellipse 85% 45% at 50% 0%, rgba(16, 185, 129, 0.14), rgba(0, 72, 180, 0.16), transparent 72%) no-repeat;
+          color: #ffffff;
+          font-family: -apple-system, BlinkMacSystemFont, "Chakra Petch", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
         }
         .header { text-align: center; margin-bottom: 20px; }
         .badge {
-          display: inline-block; background: rgba(59, 130, 246, 0.15);
-          color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4);
-          border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 700;
-          letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px;
+          display: inline-block; background: linear-gradient(155deg, #0058c4 0%, #002382 100%);
+          color: #67e8f9; border: 1.5px solid #d6e4ff;
+          border-radius: 5px; padding: 4px 10px; font-size: 11px; font-weight: 700;
+          letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px;
+          text-shadow: 1.5px 1.5px 0 #000;
         }
-        .title { font-size: 22px; font-weight: 800; margin: 0 0 6px 0; color: #ffffff; }
-        .subtitle { font-size: 12px; color: #94a3b8; }
+        .title { font-size: 24px; font-weight: 800; margin: 0 0 6px 0; color: #ffffff; text-shadow: 2px 2px 0 #000; }
+        .subtitle { font-size: 12px; color: #9eb8e8; }
         .pax-card {
-          background: #141b29; border: 1px solid #243047; border-radius: 12px;
+          background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
+          border: 2px solid #d6e4ff; border-radius: 6px;
+          box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 16px rgba(0,0,0,0.5);
           padding: 12px 14px; margin-bottom: 20px; font-size: 12px;
         }
         .section-title {
-          font-size: 12px; font-weight: 800; color: #ffd166;
+          font-size: 12px; font-weight: 800; color: #67e8f9;
           letter-spacing: 0.6px; text-transform: uppercase; margin: 20px 0 10px 4px;
+          text-shadow: 1.5px 1.5px 0 #000;
         }
         .flight-card {
-          background: #131a27; border: 1px solid #1f2a3f; border-radius: 12px;
+          background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
+          border: 2px solid #d6e4ff; border-radius: 6px;
+          box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 16px rgba(0,0,0,0.5);
           padding: 14px; margin-bottom: 10px;
         }
         .flight-header {
           display: flex; justify-content: space-between; align-items: center;
-          margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 8px;
+          margin-bottom: 10px; border-bottom: 1px solid rgba(214,228,255,0.22); padding-bottom: 8px;
         }
-        .flight-num { font-size: 14px; font-weight: 800; color: #ffffff; }
-        .flight-aircraft { font-size: 11px; color: #94a3b8; }
+        .flight-num { font-size: 14px; font-weight: 800; color: #ffffff; text-shadow: 1.5px 1.5px 0 #000; }
+        .flight-aircraft { font-size: 11px; color: #9eb8e8; }
         .track-btn {
-          background: #1e3a5f; color: #93c5fd; text-decoration: none;
-          font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 6px;
+          background: linear-gradient(160deg, rgba(0, 42, 130, 0.94), rgba(0, 12, 58, 0.96));
+          color: #67e8f9; border: 1px solid #d6e4ff; text-decoration: none;
+          font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 4px;
+          text-shadow: 1px 1px 0 #000;
         }
         .route-row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; }
         .airport-col { flex: 1; }
         .right-col { text-align: right; }
-        .airport-code { font-size: 20px; font-weight: 900; color: #ffd166; display: block; }
-        .airport-city { font-size: 11px; color: #94a3b8; display: block; margin-top: 1px; }
-        .airport-time { font-size: 11px; font-weight: 600; color: #e2e8f0; display: block; margin-top: 3px; }
+        .airport-code { font-size: 20px; font-weight: 900; color: #ffe066; display: block; text-shadow: 1.5px 1.5px 0 #000; }
+        .airport-city { font-size: 11px; color: #9eb8e8; display: block; margin-top: 1px; }
+        .airport-time { font-size: 11px; font-weight: 600; color: #dce8ff; display: block; margin-top: 3px; }
         .arrow-col { text-align: center; padding: 0 10px; }
-        .arrow-line { font-size: 14px; color: #64748b; }
-        .duration { font-size: 10px; color: #94a3b8; display: block; margin-top: 2px; }
-        .flight-notes { font-size: 11px; color: #94a3b8; line-height: 1.4; border-top: 1px solid rgba(255,255,255,0.04); padding-top: 8px; margin-top: 8px; }
+        .arrow-line { font-size: 14px; color: #67e8f9; }
+        .duration { font-size: 10px; color: #9eb8e8; display: block; margin-top: 2px; }
+        .flight-notes { font-size: 11px; color: #dce8ff; line-height: 1.4; border-top: 1px solid rgba(214,228,255,0.16); padding-top: 8px; margin-top: 8px; }
         .layover-box {
-          background: rgba(255, 209, 102, 0.08); border: 1px dashed rgba(255, 209, 102, 0.3);
-          border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; font-size: 12px;
+          background: rgba(120, 72, 0, 0.28); border: 1px dashed rgba(255, 224, 102, 0.55);
+          border-radius: 5px; padding: 10px 12px; margin-bottom: 10px; font-size: 12px;
         }
-        .layover-title { font-weight: 700; color: #ffd166; }
-        .layover-notes { font-size: 11px; color: #cbd5e1; margin-top: 2px; }
+        .layover-title { font-weight: 700; color: #ffe066; text-shadow: 1px 1px 0 #000; }
+        .layover-notes { font-size: 11px; color: #dce8ff; margin-top: 2px; }
         .shinkansen-card {
-          background: #161c27; border: 1px solid #233045; border-radius: 12px;
+          background: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
+          border: 2px solid #d6e4ff; border-radius: 6px;
+          box-shadow: inset 0 0 0 2px rgba(3, 8, 36, 0.9), 0 6px 16px rgba(0,0,0,0.5);
           padding: 12px 14px; margin-top: 12px;
         }
-        .bullet-title { font-size: 13px; font-weight: 700; color: #6ee7b7; margin-bottom: 4px; }
-        .bullet-desc { font-size: 12px; color: #cbd5e1; line-height: 1.45; }
-        .footer-note { text-align: center; font-size: 11px; color: #64748b; margin-top: 26px; }
+        .bullet-title { font-size: 13px; font-weight: 700; color: #6ee7b7; margin-bottom: 4px; text-shadow: 1px 1px 0 #000; }
+        .bullet-desc { font-size: 12px; color: #dce8ff; line-height: 1.45; }
+        .footer-note { text-align: center; font-size: 11px; color: #9eb8e8; margin-top: 26px; }
       </style>
     </head>
     <body>

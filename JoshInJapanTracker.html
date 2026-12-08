@@ -1,98 +1,210 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-ff7-theme="blue">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Where's Josh? 🇯🇵 • Japan Travel Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
     html { scroll-behavior: smooth; }
     :root {
-      --bg: #090d16;
-      --card-bg: #131b29;
-      --border: #1f2a3f;
-      --text: #f1f5f9;
-      --text-muted: #94a3b8;
-      --accent: #ffd166;
-      --blue: #3b82f6;
-      --blue-subtle: rgba(59, 130, 246, 0.15);
-      --green: #10b981;
-      --red: #ef4444;
-      --red-subtle: rgba(239, 68, 68, 0.15);
+      color-scheme: dark;
+      --bg: #04060e;
+      --bg-glow: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(16, 185, 129, 0.12), rgba(0, 72, 180, 0.16) 45%, transparent 75%);
+      --win-grad: linear-gradient(155deg, #0058c4 0%, #002382 48%, #000a3c 100%);
+      --win-grad-inset: linear-gradient(160deg, rgba(0, 42, 130, 0.92) 0%, rgba(0, 12, 58, 0.96) 100%);
+      --win-grad-hero: linear-gradient(145deg, #0066db 0%, #002a8f 48%, #000e4a 100%);
+      --win-border: #d6e4ff;
+      --win-bevel: inset 0 0 0 2px rgba(3, 8, 36, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 20px rgba(0, 0, 0, 0.6);
+      --win-bevel-sm: inset 0 0 0 1px rgba(3, 8, 36, 0.9), 0 3px 10px rgba(0, 0, 0, 0.45);
+      --divider: rgba(214, 228, 255, 0.22);
+      --text: #ffffff;
+      --text-secondary: #dce8ff;
+      --text-muted: #9eb8e8;
+      --accent: #ffe066;
+      --cyan: #67e8f9;
+      --blue: #0070f3;
+      --blue-light: #67e8f9;
+      --green-text: #6ee7b7;
+      --green-bg: linear-gradient(160deg, #065f46 0%, #022c22 100%);
+      --green-border: #6ee7b7;
+      --red-text: #ff99a2;
+      --red-bg: linear-gradient(160deg, #7f1d1d 0%, #3b080e 100%);
+      --red-border: #ff8a95;
+      --shadow-text: 1.5px 1.5px 0 #000000;
+      --font-display: "Chakra Petch", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
+    /* Classic FF7 Config Menu Window Themes (bruceblay/materia-ui inspired) */
+    [data-ff7-theme="mako"] {
+      --win-grad: linear-gradient(155deg, #067a62 0%, #043e35 50%, #011815 100%);
+      --win-grad-inset: linear-gradient(160deg, rgba(4, 62, 53, 0.94) 0%, rgba(1, 24, 21, 0.96) 100%);
+      --win-grad-hero: linear-gradient(145deg, #089477 0%, #044a3e 50%, #02211c 100%);
+      --bg-glow: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(16, 185, 129, 0.22), transparent 72%);
+    }
+    [data-ff7-theme="crimson"] {
+      --win-grad: linear-gradient(155deg, #96162c 0%, #520916 50%, #1c0308 100%);
+      --win-grad-inset: linear-gradient(160deg, rgba(82, 9, 22, 0.94) 0%, rgba(28, 3, 8, 0.96) 100%);
+      --win-grad-hero: linear-gradient(145deg, #b31b35 0%, #630b1b 50%, #26040b 100%);
+      --bg-glow: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(239, 68, 68, 0.2), transparent 72%);
+    }
+    [data-ff7-theme="violet"] {
+      --win-grad: linear-gradient(155deg, #5b28a8 0%, #2e1065 50%, #100429 100%);
+      --win-grad-inset: linear-gradient(160deg, rgba(46, 16, 101, 0.94) 0%, rgba(16, 4, 41, 0.96) 100%);
+      --win-grad-hero: linear-gradient(145deg, #6d32c7 0%, #3b1480 50%, #160636 100%);
+      --bg-glow: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(168, 85, 247, 0.22), transparent 72%);
+    }
+    [data-ff7-theme="gold"] {
+      --win-grad: linear-gradient(155deg, #875d08 0%, #4d3303 50%, #1c1201 100%);
+      --win-grad-inset: linear-gradient(160deg, rgba(77, 51, 3, 0.94) 0%, rgba(28, 18, 1, 0.96) 100%);
+      --win-grad-hero: linear-gradient(145deg, #a16f0a 0%, #5c3d04 50%, #241701 100%);
+      --bg-glow: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(245, 158, 11, 0.2), transparent 72%);
+    }
+    [data-ff7-theme="obsidian"] {
+      --win-grad: linear-gradient(155deg, #2b374b 0%, #141a26 50%, #070a10 100%);
+      --win-grad-inset: linear-gradient(160deg, rgba(20, 26, 38, 0.94) 0%, rgba(7, 10, 16, 0.96) 100%);
+      --win-grad-hero: linear-gradient(145deg, #34435c 0%, #192130 50%, #090d14 100%);
+      --bg-glow: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(148, 163, 184, 0.16), transparent 72%);
+    }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
       padding: 20px 16px 60px 16px;
       background-color: var(--bg);
+      background-image: var(--bg-glow);
+      background-repeat: no-repeat;
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Chakra Petch", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
     .container { max-width: 600px; margin: 0 auto; }
-    .header { text-align: center; margin-bottom: 20px; }
+    .header { text-align: center; margin-bottom: 18px; position: relative; }
+    .header-top { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
     .badge {
       display: inline-flex; align-items: center; gap: 6px;
-      background: rgba(255, 209, 102, 0.15); color: var(--accent);
-      border: 1px solid rgba(255, 209, 102, 0.35); border-radius: 999px;
-      padding: 4px 12px; font-size: 11px; font-weight: 700;
-      letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px;
+      background: var(--win-grad); color: var(--accent);
+      border: 1.5px solid var(--win-border); border-radius: 5px;
+      box-shadow: var(--win-bevel-sm);
+      padding: 4px 10px; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.5px; text-transform: uppercase; text-shadow: var(--shadow-text);
     }
-    .title { font-size: 32px; font-weight: 900; margin: 0 0 6px 0; letter-spacing: -0.5px; color: #ffffff; }
-    .subtitle { font-size: 13px; color: var(--text-muted); font-weight: 500; }
+    .theme-toggle {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: var(--win-grad-inset); color: var(--cyan);
+      border: 1.5px solid rgba(214, 228, 255, 0.65); border-radius: 5px;
+      box-shadow: var(--win-bevel-sm);
+      padding: 4px 9px; font-size: 11px; font-weight: 700;
+      cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease;
+      font-family: inherit; text-shadow: var(--shadow-text);
+    }
+    .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+    .theme-toggle:active { transform: scale(0.96); }
+    .title {
+      font-family: var(--font-display); font-size: 32px; font-weight: 700;
+      margin: 0 0 4px 0; letter-spacing: 0.02em; color: var(--text);
+      text-shadow: 2px 2px 0 #000000, 0 0 14px rgba(103, 232, 249, 0.35);
+    }
+    .subtitle { font-size: 13px; color: var(--text-muted); font-weight: 600; text-shadow: var(--shadow-text); }
 
-    /* Dual Clock & Pixel Status Bar */
-    .status-bar {
-      background: #111726; border: 1px solid var(--border);
-      border-radius: 14px; padding: 14px 16px; margin-bottom: 16px;
+    /* Materia Orb Indicators */
+    .materia-orb {
+      display: inline-block; width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      position: relative;
     }
-    .clock-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 10px; }
+    .materia-orb::after {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 3px; height: 3px;
+      border-radius: 50%; background: rgba(255, 255, 255, 0.85);
+    }
+    .orb-support { background: radial-gradient(circle at 35% 35%, #a5f3fc, #0284c7 70%, #082f49); box-shadow: 0 0 8px rgba(56, 189, 248, 0.8); }
+    .orb-magic   { background: radial-gradient(circle at 35% 35%, #bbf7d0, #16a34a 70%, #052e16); box-shadow: 0 0 8px rgba(34, 197, 94, 0.8); }
+    .orb-command { background: radial-gradient(circle at 35% 35%, #fef08a, #eab308 70%, #422006); box-shadow: 0 0 8px rgba(250, 204, 21, 0.8); }
+    .orb-summon  { background: radial-gradient(circle at 35% 35%, #fecaca, #dc2626 70%, #450a0a); box-shadow: 0 0 8px rgba(239, 68, 68, 0.85); }
+    .orb-indep   { background: radial-gradient(circle at 35% 35%, #e9d5ff, #9333ea 70%, #2e1065); box-shadow: 0 0 8px rgba(192, 132, 252, 0.8); }
+
+    /* FF7 Pointing Gauntlet Hand Animation */
+    @keyframes ff7PointerBob {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(-2px); }
+    }
+    .ff7-cursor {
+      display: inline-block; margin-right: 4px; color: #ffffff;
+      text-shadow: 1.5px 1.5px 0 #000;
+      animation: ff7PointerBob 0.75s ease-in-out infinite;
+    }
+
+    /* Dual Clock & Pixel Status Bar (FF7 Command Window) */
+    .status-bar {
+      background: var(--win-grad); border: 2px solid var(--win-border);
+      border-radius: 6px; padding: 14px 16px; margin-bottom: 16px;
+      box-shadow: var(--win-bevel);
+    }
+    .clock-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; border-bottom: 1px solid var(--divider); padding-bottom: 10px; }
     .clock-col { flex: 1; }
     .clock-col.right { text-align: right; }
-    .clock-label { font-size: 10px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
-    .clock-time { font-size: 20px; font-weight: 800; color: #ffffff; margin-top: 2px; }
+    .clock-label { font-size: 10px; font-weight: 700; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.06em; text-shadow: var(--shadow-text); }
+    .clock-time {
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+      font-size: 19px; font-weight: 700; color: var(--text); margin-top: 2px;
+      text-shadow: var(--shadow-text);
+    }
     .clock-time.jp { color: var(--accent); }
     
     /* 8-Bit Pixel Character Card */
     .pixel-card {
       display: flex; align-items: center; gap: 12px;
-      background: rgba(22, 32, 50, 0.85); border: 1px solid rgba(59, 130, 246, 0.35);
-      border-radius: 12px; padding: 10px 12px; margin-bottom: 10px;
-      transition: all 0.3s ease;
+      background: var(--win-grad-inset); border: 1.5px solid rgba(214, 228, 255, 0.75);
+      border-radius: 5px; padding: 10px 12px; margin-bottom: 10px;
+      box-shadow: var(--win-bevel-sm);
+      transition: all 0.25s ease;
     }
     .pixel-avatar-box {
       width: 52px; height: 52px; flex-shrink: 0;
-      background: #0a0f1d; border: 1px solid #25334d;
-      border-radius: 8px; display: flex; align-items: center; justify-content: center;
+      background: #030718; border: 1.5px solid rgba(214, 228, 255, 0.65);
+      border-radius: 5px; display: flex; align-items: center; justify-content: center;
       position: relative; overflow: hidden;
     }
     .pixel-info { flex: 1; min-width: 0; }
     .pixel-badge {
-      font-size: 11px; font-weight: 800; color: var(--accent);
-      letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 2px;
-      display: flex; align-items: center; gap: 4px;
+      font-size: 11px; font-weight: 700; color: var(--accent);
+      letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 2px;
+      display: flex; align-items: center; gap: 4px; text-shadow: var(--shadow-text);
     }
-    .pixel-desc { font-size: 12px; font-weight: 600; color: #ffffff; line-height: 1.35; }
+    .pixel-desc { font-size: 12px; font-weight: 600; color: var(--text); line-height: 1.35; text-shadow: 1px 1px 0 rgba(0,0,0,0.8); }
     .pixel-sub { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
     .pixel-text-btn {
-      background: #1e3a5f; color: #93c5fd; text-decoration: none;
-      font-size: 11px; font-weight: 700; padding: 6px 10px; border-radius: 6px;
-      white-space: nowrap; flex-shrink: 0; border: 1px solid rgba(147, 197, 253, 0.3);
+      background: var(--win-grad); color: var(--cyan); text-decoration: none;
+      font-size: 11px; font-weight: 700; padding: 6px 11px; border-radius: 5px;
+      white-space: nowrap; flex-shrink: 0; border: 1.5px solid var(--win-border);
+      box-shadow: var(--win-bevel-sm); text-shadow: var(--shadow-text);
+      transition: all 0.15s ease;
     }
+    .pixel-text-btn:hover { color: var(--accent); border-color: var(--accent); }
     .pixel-text-btn:active { transform: scale(0.96); }
 
-    /* Interactive Preview Pills */
+    /* Interactive Preview Pills (FF7 Sub-Menu Selectors) */
     .pixel-preview-row {
       display: flex; align-items: center; gap: 6px; overflow-x: auto;
-      padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.05); margin-top: 8px;
+      padding-top: 8px; border-top: 1px solid var(--divider); margin-top: 8px;
     }
-    .preview-label { font-size: 9px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
+    .preview-label { font-size: 9px; font-weight: 700; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; text-shadow: var(--shadow-text); }
     .preview-pill {
-      background: #151e2e; border: 1px solid #233148; color: #94a3b8;
-      border-radius: 6px; padding: 3px 7px; font-size: 10px; font-weight: 600;
-      cursor: pointer; white-space: nowrap; transition: all 0.2s;
+      background: rgba(2, 8, 36, 0.72); border: 1px solid rgba(214, 228, 255, 0.35); color: var(--text-secondary);
+      border-radius: 4px; padding: 4px 8px; font-size: 10px; font-weight: 600;
+      cursor: pointer; white-space: nowrap; transition: all 0.15s ease;
+      font-family: inherit;
     }
-    .preview-pill:hover, .preview-pill.active {
-      background: #2563eb; color: #ffffff; border-color: #3b82f6;
+    .preview-pill:hover { border-color: var(--win-border); color: var(--accent); }
+    .preview-pill.active {
+      background: var(--win-grad); color: var(--accent); border: 1.5px solid var(--win-border);
+      box-shadow: var(--win-bevel-sm); text-shadow: var(--shadow-text);
+    }
+    .preview-pill.active::before {
+      content: "☞ ";
+      color: #ffffff;
     }
 
     /* Enhanced Fun & Off-Beat Sprite Animations */
@@ -260,98 +372,128 @@
     .sweat-drop-r { animation: sweatDropR 0.8s ease-out infinite 0.4s; }
     .deer-head { animation: deerHeadBob 1.4s ease-in-out infinite; }
 
-    /* Hero Location Card */
+    /* Hero Location Card (FF7 Main Party Status Window) */
     .hero-card {
-      background: linear-gradient(135deg, rgba(30, 58, 138, 0.28) 0%, rgba(15, 23, 42, 0.7) 100%);
-      border: 1px solid rgba(59, 130, 246, 0.4); border-radius: 16px;
-      padding: 18px; margin-bottom: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      background: var(--win-grad-hero);
+      border: 2px solid var(--win-border); border-radius: 6px;
+      padding: 18px; margin-bottom: 16px; box-shadow: var(--win-bevel);
     }
-    .hero-badge-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .hero-city { font-size: 24px; font-weight: 900; color: #ffffff; }
-    .hero-stage { font-size: 11px; font-weight: 700; color: var(--accent); background: rgba(255,209,102,0.12); padding: 3px 8px; border-radius: 6px; }
-    .hero-blurb { font-size: 14px; font-weight: 600; line-height: 1.5; color: #f8fafc; margin-bottom: 14px; }
-    .hero-focus { font-size: 12px; color: #cbd5e1; line-height: 1.45; background: rgba(0,0,0,0.25); border-radius: 8px; padding: 10px 12px; }
+    .hero-badge-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .hero-city { font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: 0.02em; color: var(--text); text-shadow: 2px 2px 0 #000; }
+    .hero-stage {
+      font-size: 11px; font-weight: 700; color: var(--accent);
+      background: rgba(2, 8, 36, 0.72); border: 1.5px solid rgba(255, 224, 102, 0.65);
+      padding: 3px 10px; border-radius: 4px; white-space: nowrap; text-shadow: var(--shadow-text);
+    }
+    .hero-blurb { font-size: 14px; font-weight: 500; line-height: 1.55; color: var(--text); margin-bottom: 14px; text-shadow: 1px 1px 0 rgba(0,0,0,0.75); }
+    .hero-focus {
+      font-size: 12px; color: var(--text-secondary); line-height: 1.45;
+      background: var(--win-grad-inset); border: 1.5px solid rgba(214, 228, 255, 0.45);
+      border-radius: 5px; padding: 10px 12px; box-shadow: var(--win-bevel-sm);
+    }
 
-    /* Action Buttons */
+    /* Action Buttons (FF7 Command Slots) */
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
     .btn {
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-      text-decoration: none; padding: 12px 14px; border-radius: 10px;
-      font-size: 13px; font-weight: 700; text-align: center; cursor: pointer;
-      border: none;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      text-decoration: none; padding: 11px 12px; border-radius: 5px;
+      font-size: 12px; font-weight: 700; text-align: center; cursor: pointer;
+      border: 1.5px solid var(--win-border); box-shadow: var(--win-bevel-sm);
+      text-shadow: var(--shadow-text); transition: transform 0.15s ease, border-color 0.15s ease;
     }
-    .btn-danger { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
-    .btn-primary { background: #2563eb; color: #ffffff; }
-    .btn-secondary { background: var(--card-bg); color: #cbd5e1; border: 1px solid var(--border); }
-    .btn:active { transform: scale(0.98); }
+    .btn:hover { border-color: var(--accent); }
+    .btn-danger { background: var(--red-bg); color: var(--red-text); border-color: var(--red-border); }
+    .btn-primary { background: var(--win-grad-hero); color: var(--accent); border-color: var(--win-border); }
+    .btn-secondary { background: var(--win-grad); color: var(--cyan); border-color: var(--win-border); }
+    .btn:active { transform: scale(0.97); }
 
-    /* Cards */
-    .card { scroll-margin-top: 20px;
-      background: var(--card-bg); border: 1px solid var(--border);
-      border-radius: 14px; padding: 16px; margin-bottom: 14px;
+    /* Cards (FF7 Beveled Menu Windows) */
+    .card {
+      scroll-margin-top: 20px;
+      background: var(--win-grad); border: 2px solid var(--win-border);
+      border-radius: 6px; padding: 16px; margin-bottom: 14px;
+      box-shadow: var(--win-bevel);
     }
     .card-header {
       display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
-      border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 8px;
+      border-bottom: 1.5px solid var(--divider); padding-bottom: 9px;
     }
-    .card-title { font-size: 13px; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px; }
+    .card-title { font-family: var(--font-display); font-size: 13px; font-weight: 700; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.06em; text-shadow: var(--shadow-text); }
 
     /* Flights List */
     .flight-item {
-      background: #0f1420; border: 1px solid #1a2334; border-radius: 10px;
-      padding: 12px; margin-bottom: 10px;
+      background: var(--win-grad-inset); border: 1.5px solid rgba(214, 228, 255, 0.48); border-radius: 5px;
+      padding: 12px; margin-bottom: 10px; box-shadow: var(--win-bevel-sm);
     }
-    .flight-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .flight-num { font-size: 14px; font-weight: 800; color: #ffffff; }
+    .flight-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    .flight-num { font-size: 14px; font-weight: 700; color: var(--text); text-shadow: var(--shadow-text); }
     .flight-aircraft { font-size: 11px; color: var(--text-muted); }
     .flight-route { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; }
-    .airport-code { font-size: 18px; font-weight: 900; color: var(--accent); }
-    .airport-time { font-size: 11px; color: #e2e8f0; font-weight: 600; margin-top: 2px; }
+    .airport-code { font-family: var(--font-mono); font-size: 18px; font-weight: 700; color: var(--accent); text-shadow: var(--shadow-text); }
+    .airport-time { font-size: 11px; color: var(--text-secondary); font-weight: 600; margin-top: 2px; }
     .flight-btn {
-      display: inline-block; background: #1e3a5f; color: #93c5fd; text-decoration: none;
-      font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 6px;
+      display: inline-block; background: var(--win-grad); color: var(--cyan); text-decoration: none;
+      font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 4px;
+      border: 1px solid var(--win-border); text-shadow: var(--shadow-text); transition: all 0.15s ease;
     }
+    .flight-btn:hover { color: var(--accent); border-color: var(--accent); }
     .layover-pill {
-      background: rgba(255, 209, 102, 0.08); border: 1px dashed rgba(255, 209, 102, 0.3);
-      border-radius: 8px; padding: 8px 10px; font-size: 11px; color: var(--accent); margin-bottom: 10px;
+      background: rgba(120, 72, 0, 0.28); border: 1px dashed rgba(255, 224, 102, 0.55);
+      border-radius: 5px; padding: 8px 10px; font-size: 11px; color: var(--accent); margin-bottom: 10px;
+      text-shadow: 1px 1px 0 rgba(0,0,0,0.8);
     }
 
     /* Emergency Section */
     .emerg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .call-btn {
       display: block; text-align: center; text-decoration: none; padding: 10px 8px;
-      border-radius: 8px; font-size: 12px; font-weight: 700;
+      border-radius: 5px; font-size: 12px; font-weight: 700; text-shadow: var(--shadow-text);
+      box-shadow: var(--win-bevel-sm); transition: transform 0.15s ease, border-color 0.15s ease;
     }
-    .call-btn-red { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
-    .call-btn-blue { background: #1e3a5f; color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4); }
-    .call-btn-green { background: #064e3b; color: #6ee7b7; border: 1px solid #059669; }
+    .call-btn:active { transform: scale(0.97); }
+    .call-btn-red { background: var(--red-bg); color: var(--red-text); border: 1.5px solid var(--red-border); }
+    .call-btn-blue { background: var(--win-grad); color: var(--cyan); border: 1.5px solid var(--win-border); }
+    .call-btn-green { background: var(--green-bg); color: var(--green-text); border: 1.5px solid var(--green-border); }
 
     .phrase-card {
-      background: #0f1420; border-radius: 8px; padding: 8px 10px; margin-top: 6px;
-      font-size: 11px; line-height: 1.4; border-left: 3px solid #fca5a5;
+      background: var(--win-grad-inset); border: 1px solid rgba(214, 228, 255, 0.35); border-radius: 5px; padding: 9px 11px; margin-top: 6px;
+      font-size: 11px; line-height: 1.4; border-left: 3px solid var(--red-border);
     }
-    .phrase-en { font-weight: 700; color: #ffffff; }
-    .phrase-ja { color: #fca5a5; font-size: 12px; margin-top: 2px; }
-    .phrase-romaji { color: #94a3b8; font-size: 10px; font-style: italic; }
+    .phrase-en { font-weight: 700; color: var(--text); }
+    .phrase-ja { color: var(--red-text); font-size: 12px; margin-top: 2px; font-weight: 600; }
+    .phrase-romaji { color: var(--text-muted); font-size: 10px; font-style: italic; }
 
-    /* Timeline Day Selectors */
+    /* Timeline Day Selectors (FF7 Materia Slots / Menu Chips) */
     .timeline-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px; }
     .chip {
-      flex: 0 0 auto; background: #182234; border: 1px solid var(--border);
-      border-radius: 8px; padding: 6px 12px; font-size: 11px; font-weight: 700;
-      color: var(--text-muted); cursor: pointer;
+      flex: 0 0 auto; background: var(--win-grad-inset); border: 1.5px solid rgba(214, 228, 255, 0.42);
+      border-radius: 5px; padding: 6px 12px; font-size: 11px; font-weight: 700;
+      color: var(--text-secondary); cursor: pointer; text-shadow: var(--shadow-text);
+      transition: all 0.15s ease;
     }
-    .chip.active { background: #2563eb; color: #ffffff; border-color: #3b82f6; }
+    .chip:hover { border-color: var(--win-border); color: var(--accent); }
+    .chip.active {
+      background: var(--win-grad-hero); color: var(--accent); border: 1.5px solid var(--win-border);
+      box-shadow: var(--win-bevel-sm);
+    }
+    .chip.active::before {
+      content: "☞ ";
+      color: #ffffff;
+    }
 
-    .footer { text-align: center; font-size: 11px; color: #64748b; margin-top: 30px; line-height: 1.5; }
+    .footer { text-align: center; font-size: 11px; color: var(--text-muted); margin-top: 30px; line-height: 1.6; text-shadow: var(--shadow-text); }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="header">
-      <div class="badge">🇯🇵 Live Companion Tracker</div>
+      <div class="header-top">
+        <div class="badge"><span class="materia-orb orb-magic"></span> Live Companion Tracker</div>
+        <button class="theme-toggle" id="themeToggleBtn" onclick="cycleFf7WindowTheme()" type="button">🎨 Window: Classic Blue</button>
+        <button class="theme-toggle" id="sfxToggleBtn" onclick="toggleFf7Sfx()" type="button">🔊 SFX: ON</button>
+      </div>
       <h1 class="title">Where's Josh?</h1>
-      <div class="subtitle">SideQuests Japan 2027 • Family & Friends Dashboard</div>
+      <div class="subtitle">SideQuests Japan 2027 • Materia UI Family Dashboard</div>
     </div>
 
     <!-- Dual Clocks & Animated Pixel Josh Status Bar -->
@@ -421,7 +563,7 @@
       <a class="btn btn-primary" href="#timelineSection" style="padding: 10px 4px; font-size: 11px;">
         📅 Full Itinerary
       </a>
-      <a class="btn" href="sms:" style="background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 10px 4px; font-size: 11px; text-align: center; text-decoration: none; border-radius: 10px; font-weight: 700;">
+      <a class="btn btn-secondary" href="sms:" style="padding: 10px 4px; font-size: 11px;">
         💬 Text Josh
       </a>
     </div>
@@ -429,15 +571,15 @@
     <!-- Verified Flight Hub (Opens in User's Default Browser) -->
     <div class="card">
       <div class="card-header">
-        <span style="font-size: 16px;">✈️</span>
+        <span class="materia-orb orb-support"></span>
         <span class="card-title">Verified Flight Schedule</span>
       </div>
       <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">
-        Passenger: <strong>JOSHUADANIEL WISE</strong> • eTicket: <strong style="color: var(--accent); font-family: monospace;">0162153570261</strong>
+        Passenger: <strong style="color: var(--text);">JOSHUADANIEL WISE</strong> • eTicket: <strong style="color: var(--accent); font-family: var(--font-mono);">0162153570261</strong>
       </div>
 
       <!-- Outbound -->
-      <div style="font-size: 11px; font-weight: 800; color: #93c5fd; text-transform: uppercase; margin: 12px 0 6px 2px;">
+      <div style="font-size: 11px; font-weight: 700; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.05em; margin: 12px 0 6px 2px; text-shadow: var(--shadow-text);">
         Outbound: USA ➔ Tokyo (Sun, Mar 21)
       </div>
       <div class="flight-item">
@@ -452,7 +594,7 @@
             <div style="font-size: 10px; color: var(--text-muted);">Little Rock</div>
             <div class="airport-time">7:00 AM CST</div>
           </div>
-          <div style="color: #64748b; font-size: 12px;">➔ 1h 50m ➔</div>
+          <div style="color: var(--text-muted); font-size: 12px;">➔ 1h 50m ➔</div>
           <div style="text-align: right;">
             <div class="airport-code">IAH</div>
             <div style="font-size: 10px; color: var(--text-muted);">Houston</div>
@@ -477,7 +619,7 @@
             <div style="font-size: 10px; color: var(--text-muted);">Houston</div>
             <div class="airport-time">11:10 AM CST</div>
           </div>
-          <div style="color: #64748b; font-size: 12px;">➔ 13h 15m ➔</div>
+          <div style="color: var(--text-muted); font-size: 12px;">➔ 13h 15m ➔</div>
           <div style="text-align: right;">
             <div class="airport-code">HND</div>
             <div style="font-size: 10px; color: var(--text-muted);">Tokyo Haneda (T3)</div>
@@ -487,7 +629,7 @@
       </div>
 
       <!-- Return -->
-      <div style="font-size: 11px; font-weight: 800; color: #ffd166; text-transform: uppercase; margin: 16px 0 6px 2px;">
+      <div style="font-size: 11px; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; margin: 16px 0 6px 2px;">
         Return: Tokyo ➔ USA (Wed, Mar 31)
       </div>
       <div class="flight-item">
@@ -502,7 +644,7 @@
             <div style="font-size: 10px; color: var(--text-muted);">Tokyo Haneda (T3)</div>
             <div class="airport-time">5:15 PM JST</div>
           </div>
-          <div style="color: #64748b; font-size: 12px;">➔ 12h 00m ➔</div>
+          <div style="color: var(--text-muted); font-size: 12px;">➔ 12h 00m ➔</div>
           <div style="text-align: right;">
             <div class="airport-code">ORD</div>
             <div style="font-size: 10px; color: var(--text-muted);">Chicago O'Hare</div>
@@ -527,7 +669,7 @@
             <div style="font-size: 10px; color: var(--text-muted);">Chicago O'Hare</div>
             <div class="airport-time">7:55 PM CDT</div>
           </div>
-          <div style="color: #64748b; font-size: 12px;">➔ 1h 59m ➔</div>
+          <div style="color: var(--text-muted); font-size: 12px;">➔ 1h 59m ➔</div>
           <div style="text-align: right;">
             <div class="airport-code">LIT</div>
             <div style="font-size: 10px; color: var(--text-muted);">Little Rock</div>
@@ -540,43 +682,43 @@
     <!-- Active Hotel Basecamp -->
     <div class="card">
       <div class="card-header">
-        <span style="font-size: 16px;">🏨</span>
+        <span class="materia-orb orb-magic"></span>
         <span class="card-title">Active Accommodations</span>
       </div>
-      <div style="font-size: 14px; font-weight: 800; color: #ffffff;" id="hotelName">
-        Hotel Groove Shinjuku (Tokyu Kabukicho Tower)
+      <div style="font-size: 15px; font-weight: 700; color: var(--text); text-shadow: var(--shadow-text);" id="hotelName">
+        Premier Hotel -CABIN- Shinjuku
       </div>
-      <div style="font-size: 12px; color: #cbd5e1; margin-top: 3px;" id="hotelAddress">
-        1-29-1 Kabukicho, Shinjuku City, Tokyo 160-0021
+      <div style="font-size: 12px; color: var(--text-secondary); margin-top: 3px;" id="hotelAddress">
+        2-40-3 Kabukicho, Shinjuku City, Tokyo 160-0021
       </div>
-      <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;" id="hotelAddressJa">
-        🇯🇵 東京都新宿区歌舞伎町1-29-1 東急歌舞伎町タワー
+      <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;" id="hotelAddressJa">
+        🇯🇵 東京都新宿区歌舞伎町2-40-3
       </div>
       <div style="display: flex; gap: 8px; margin-top: 10px;">
-        <a class="call-btn call-btn-blue" style="flex: 1;" id="hotelMapLink" href="https://maps.apple.com/?q=Hotel+Groove+Shinjuku" target="_blank" rel="noopener noreferrer">
+        <a class="call-btn call-btn-blue" style="flex: 1;" id="hotelMapLink" href="https://maps.apple.com/?q=Premier+Hotel+-CABIN-+Shinjuku" target="_blank" rel="noopener noreferrer">
           🗺️ Hotel in Maps
         </a>
-        <a class="call-btn call-btn-green" style="flex: 1;" id="hotelPhoneLink" href="tel:+81362338888">
+        <a class="call-btn call-btn-green" style="flex: 1;" id="hotelPhoneLink" href="tel:+81332056300">
           📞 Call Front Desk
         </a>
       </div>
     </div>
 
     <!-- Comprehensive Emergency & Insurance Hub -->
-    <div class="card" id="emergencySection" style="border-color: rgba(239, 68, 68, 0.4);">
+    <div class="card" id="emergencySection" style="border-color: var(--red-border);">
       <div class="card-header">
-        <span style="font-size: 16px;">🚨</span>
-        <span class="card-title" style="color: #fca5a5;">Emergency, Insurance & Safety Hub</span>
+        <span class="materia-orb orb-summon"></span>
+        <span class="card-title" style="color: var(--red-text);">Emergency, Insurance & Safety Hub</span>
       </div>
 
       <!-- Tin Leg Platinum Travel Insurance -->
-      <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 10px; padding: 12px; margin-bottom: 12px;">
-        <div style="font-size: 13px; font-weight: 800; color: #fca5a5; margin-bottom: 4px;">
+      <div style="background: var(--red-bg); border: 1.5px solid var(--red-border); border-radius: 5px; padding: 12px; margin-bottom: 12px; box-shadow: var(--win-bevel-sm);">
+        <div style="font-size: 13px; font-weight: 700; color: var(--red-text); margin-bottom: 4px; text-shadow: var(--shadow-text);">
           🛡️ Tin Leg Platinum Travel Insurance Policy
         </div>
-        <div style="font-size: 12px; line-height: 1.5; color: #cbd5e1;">
+        <div style="font-size: 12px; line-height: 1.5; color: var(--text-secondary);">
           <strong>Coverage:</strong> $100,000 Emergency Medical • $500,000 Medical Evacuation • $20,000 Trip Cancellation<br>
-          <strong>24/7 International Emergency Hotline:</strong> <a href="tel:+17272645657" style="color: var(--accent); font-weight: 800;">+1 727-264-5657</a><br>
+          <strong>24/7 International Emergency Hotline:</strong> <a href="tel:+17272645657" style="color: var(--accent); font-weight: 700;">+1 727-264-5657</a><br>
           <strong>US Toll-Free:</strong> 844-927-9265
         </div>
         <div class="emerg-grid">
@@ -586,15 +728,15 @@
       </div>
 
       <!-- US Embassy & Japan First Responders -->
-      <div style="font-size: 12px; line-height: 1.5; color: #cbd5e1; margin-bottom: 10px;">
+      <div style="font-size: 12px; line-height: 1.5; color: var(--text-secondary); margin-bottom: 10px;">
         <strong>🇺🇸 U.S. Embassy Tokyo:</strong> 1-10-5 Akasaka, Minato-ku, Tokyo<br>
-        <strong>Embassy 24/7 Emergency Line:</strong> <a href="tel:+81332245000" style="color: #93c5fd; font-weight: 700;">+81 3-3224-5000</a><br>
-        <strong>🇯🇵 Japan Police:</strong> <a href="tel:110" style="color: var(--accent);">110</a> &nbsp;•&nbsp; <strong>Fire & Ambulance:</strong> <a href="tel:119" style="color: #fca5a5;">119</a><br>
-        <strong>Japan Tourist Helpline (English 24/7):</strong> <a href="tel:0570000911" style="color: #93c5fd;">0570-000-911</a>
+        <strong>Embassy 24/7 Emergency Line:</strong> <a href="tel:+81332245000" style="color: var(--cyan); font-weight: 700;">+81 3-3224-5000</a><br>
+        <strong>🇯🇵 Japan Police:</strong> <a href="tel:110" style="color: var(--accent); font-weight: 700;">110</a> &nbsp;•&nbsp; <strong>Fire & Ambulance:</strong> <a href="tel:119" style="color: var(--red-text); font-weight: 700;">119</a><br>
+        <strong>Japan Tourist Helpline (English 24/7):</strong> <a href="tel:0570000911" style="color: var(--cyan); font-weight: 700;">0570-000-911</a>
       </div>
 
       <!-- Emergency Japanese Medical Cards -->
-      <div style="font-size: 11px; font-weight: 800; color: #ffd166; text-transform: uppercase; margin: 12px 0 4px 2px;">
+      <div style="font-size: 11px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; margin: 12px 0 4px 2px; text-shadow: var(--shadow-text);">
         Emergency Japanese Phrases (Show to Responders / Taxi)
       </div>
       <div class="phrase-card">
@@ -622,23 +764,108 @@
     <!-- Interactive Day Navigator -->
     <div class="card" id="timelineSection">
       <div class="card-header">
-        <span style="font-size: 16px;">📅</span>
+        <span class="materia-orb orb-command"></span>
         <span class="card-title">10-Day Trip Timeline (Tap Any Day)</span>
       </div>
       <div class="timeline-chips" id="chipsRow"></div>
-      <div id="dayDetailBox" style="font-size: 12px; color: #cbd5e1; line-height: 1.5; background: #0f1420; padding: 12px; border-radius: 8px;">
+      <div id="dayDetailBox" style="font-size: 12px; color: var(--text-secondary); line-height: 1.55; background: var(--win-grad-inset); border: 1.5px solid rgba(214, 228, 255, 0.42); padding: 12px; border-radius: 5px; box-shadow: var(--win-bevel-sm);">
         Tap any date above to see what Josh has planned for that day!
       </div>
     </div>
 
     <div class="footer">
-      Where's Josh? • SideQuests Japan 2027<br>
+      Where's Josh? • SideQuests Japan 2027 • FF7 Materia UI Theme<br>
       Links open directly in your device's default web browser.<br>
       Zero links to private trip planning documents.
     </div>
   </div>
 
   <script>
+    // Materia UI (FF7) Config Menu Theme & Web Audio Blip Engine
+    const FF7_THEMES = [
+      { id: 'blue', label: 'Classic Blue' },
+      { id: 'mako', label: 'Mako Green' },
+      { id: 'crimson', label: 'Meteor Red' },
+      { id: 'violet', label: 'Lifestream' },
+      { id: 'gold', label: 'Gold Saucer' },
+      { id: 'obsidian', label: 'SOLDIER Noir' }
+    ];
+    let ff7ThemeIndex = 0;
+    let ff7SfxEnabled = true;
+    let ff7AudioCtx = null;
+
+    function playFf7Blip(type) {
+      if (!ff7SfxEnabled) return;
+      try {
+        const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+        if (!AC) return;
+        if (!ff7AudioCtx) ff7AudioCtx = new AC();
+        if (ff7AudioCtx.state === 'suspended') ff7AudioCtx.resume();
+        const osc = ff7AudioCtx.createOscillator();
+        const gain = ff7AudioCtx.createGain();
+        osc.type = 'triangle';
+        const nowT = ff7AudioCtx.currentTime;
+        if (type === 'confirm') {
+          osc.frequency.setValueAtTime(660, nowT);
+          osc.frequency.setValueAtTime(990, nowT + 0.045);
+          gain.gain.setValueAtTime(0.05, nowT);
+          gain.gain.exponentialRampToValueAtTime(0.001, nowT + 0.13);
+          osc.connect(gain);
+          gain.connect(ff7AudioCtx.destination);
+          osc.start(nowT);
+          osc.stop(nowT + 0.14);
+        } else {
+          osc.frequency.setValueAtTime(880, nowT);
+          osc.frequency.exponentialRampToValueAtTime(640, nowT + 0.045);
+          gain.gain.setValueAtTime(0.04, nowT);
+          gain.gain.exponentialRampToValueAtTime(0.001, nowT + 0.05);
+          osc.connect(gain);
+          gain.connect(ff7AudioCtx.destination);
+          osc.start(nowT);
+          osc.stop(nowT + 0.055);
+        }
+      } catch (e) {}
+    }
+
+    function applyFf7WindowTheme(themeId) {
+      const idx = FF7_THEMES.findIndex(t => t.id === themeId);
+      ff7ThemeIndex = idx !== -1 ? idx : 0;
+      const picked = FF7_THEMES[ff7ThemeIndex];
+      if (typeof document !== 'undefined' && document.documentElement && document.documentElement.setAttribute) {
+        document.documentElement.setAttribute('data-ff7-theme', picked.id);
+      }
+      const btn = document.getElementById('themeToggleBtn');
+      if (btn) btn.innerText = '🎨 Window: ' + picked.label;
+    }
+
+    function cycleFf7WindowTheme() {
+      ff7ThemeIndex = (ff7ThemeIndex + 1) % FF7_THEMES.length;
+      const next = FF7_THEMES[ff7ThemeIndex].id;
+      applyFf7WindowTheme(next);
+      playFf7Blip('confirm');
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem('ff7_window_theme', next); } catch (e) {}
+    }
+
+    function toggleFf7Sfx() {
+      ff7SfxEnabled = !ff7SfxEnabled;
+      const btn = document.getElementById('sfxToggleBtn');
+      if (btn) btn.innerText = ff7SfxEnabled ? '🔊 SFX: ON' : '🔇 SFX: OFF';
+      if (ff7SfxEnabled) playFf7Blip('confirm');
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem('ff7_sfx_enabled', ff7SfxEnabled ? '1' : '0'); } catch (e) {}
+    }
+
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const savedFf7 = localStorage.getItem('ff7_window_theme');
+        if (savedFf7) applyFf7WindowTheme(savedFf7);
+        const savedSfx = localStorage.getItem('ff7_sfx_enabled');
+        if (savedSfx === '0') {
+          ff7SfxEnabled = false;
+          const sfxBtn = document.getElementById('sfxToggleBtn');
+          if (sfxBtn) sfxBtn.innerText = '🔇 SFX: OFF';
+        }
+      }
+    } catch (e) {}
     // -------------------------------------------------------------
     // RETRO 8-BIT PIXEL SPRITE MATRIX
     // -------------------------------------------------------------
@@ -808,6 +1035,7 @@
     };
 
     let isManualSprite = false;
+    let activeSelectedDate = "pre-trip";
 
     function applyPixelState(stateKey, descText, badgeText, subText, accentColor) {
       let baseKey = stateKey;
@@ -936,8 +1164,9 @@
     function setManualSprite(key) {
       isManualSprite = true;
       document.querySelectorAll('.preview-pill').forEach(p => p.classList.remove('active'));
-      if (window.event && window.event.target) {
+      if (typeof window !== 'undefined' && window.event && window.event.target) {
         window.event.target.classList.add('active');
+        playFf7Blip('cursor');
       }
 
       const diffDays = Math.ceil((new Date("2027-03-21T07:00:00-05:00") - new Date()) / 86400000);
@@ -970,6 +1199,7 @@
       document.querySelectorAll('.preview-pill').forEach(p => p.classList.remove('active'));
       const autoPill = document.getElementById('pillAuto');
       if (autoPill) autoPill.classList.add('active');
+      if (typeof window !== 'undefined' && window.event) playFf7Blip('confirm');
       updateClocks();
     }
 
@@ -985,17 +1215,17 @@
         phone: "N/A", map: "Haneda Airport, Tokyo"
       },
       "2027-03-22": {
-        city: "Tokyo", stage: "Arrival Day", isFlight: false,
-        blurb: "Josh landed at Tokyo Haneda Airport (3:25 PM JST)! Headed directly to Hotel Groove Shinjuku in Tokyu Kabukicho Tower to settle in, explore Kabukicho, and rest up.",
-        focus: "Haneda arrival transit, digital Suica activation, dinner in Shinjuku, and settling into Hotel Groove Shinjuku.",
-        hotel: "Hotel Groove Shinjuku (Tokyu Kabukicho Tower)", address: "1-29-1 Kabukicho, Shinjuku City, Tokyo 160-0021", addressJa: "東京都新宿区歌舞伎町1-29-1 東急歌舞伎町タワー",
-        phone: "+81 3-6233-8888", map: "Hotel Groove Shinjuku"
+        city: "Tokyo", stage: "Arrival & Buffer Night", isFlight: false,
+        blurb: "Josh landed at Tokyo Haneda Airport (3:25 PM JST)! Headed directly to his buffer hotel, Premier Hotel -CABIN- Shinjuku in Kabukicho, to check in, unpack, rest up, and shake off transpacific jet lag.",
+        focus: "Haneda arrival transit, digital Suica activation, settling into Premier Hotel -CABIN- Shinjuku, and dinner in Kabukicho.",
+        hotel: "Premier Hotel -CABIN- Shinjuku", address: "2-40-3 Kabukicho, Shinjuku City, Tokyo 160-0021", addressJa: "東京都新宿区歌舞伎町2-40-3",
+        phone: "+81 3-3205-6300", map: "Premier Hotel -CABIN- Shinjuku"
       },
       "2027-03-23": {
-        city: "Tokyo", stage: "Tokyo Exploration", isFlight: false,
-        blurb: "Josh is exploring Tokyo! Visiting the peaceful Shinjuku Gyoen National Garden, browsing local shops, and getting ready for the official tour kickoff.",
-        focus: "Shinjuku Gyoen gardens, shopping in Shinjuku, and tour orientation meetup.",
-        hotel: "Hotel Groove Shinjuku", address: "1-29-1 Kabukicho, Shinjuku City, Tokyo", addressJa: "東京都新宿区歌舞伎町1-29-1 東急歌舞伎町タワー",
+        city: "Tokyo", stage: "Transfer Day & Tour Kickoff", isFlight: false,
+        blurb: "Checkout of Premier Hotel -CABIN- Shinjuku by 11:00 AM. Josh transfers 300m south to Hotel Groove Shinjuku in Tokyu Kabukicho Tower, explores Shinjuku Gyoen National Garden, and joins the tour orientation!",
+        focus: "Morning checkout from Premier Hotel Cabin, Shinjuku Gyoen gardens, transfer to Hotel Groove Shinjuku (check-in 3:00 PM).",
+        hotel: "Hotel Groove Shinjuku (Tokyu Kabukicho Tower)", address: "1-29-1 Kabukicho, Shinjuku City, Tokyo 160-0021", addressJa: "東京都新宿区歌舞伎町1-29-1 東急歌舞伎町タワー",
         phone: "+81 3-6233-8888", map: "Hotel Groove Shinjuku"
       },
       "2027-03-24": {
@@ -1176,7 +1406,7 @@
 
     // Live Dynamic Document Sync (Asynchronous with 5-Minute Client-Side Caching)
     async function syncLiveDocFeed() {
-      const CACHE_KEY = "japan_doc_feed_data";
+      const CACHE_KEY = "japan_doc_feed_data_v3";
       const CACHE_TIME_KEY = "japan_doc_feed_timestamp";
       const TTL_MS = 5 * 60 * 1000; // 5 minutes TTL to avoid excessive API hits
 
@@ -1194,6 +1424,13 @@
                   SCHEDULE[dateStr].address = "2-40-3 Kabukicho, Shinjuku City, Tokyo 160-0021";
                   SCHEDULE[dateStr].addressJa = "東京都新宿区歌舞伎町2-40-3";
                   SCHEDULE[dateStr].phone = "+81 3-3205-6300";
+                  SCHEDULE[dateStr].map = "Premier Hotel -CABIN- Shinjuku";
+                } else if (pDay.hotelName.includes("Groove")) {
+                  SCHEDULE[dateStr].hotel = "Hotel Groove Shinjuku (Tokyu Kabukicho Tower)";
+                  SCHEDULE[dateStr].address = "1-29-1 Kabukicho, Shinjuku City, Tokyo 160-0021";
+                  SCHEDULE[dateStr].addressJa = "東京都新宿区歌舞伎町1-29-1 東急歌舞伎町タワー";
+                  SCHEDULE[dateStr].phone = "+81 3-6233-8888";
+                  SCHEDULE[dateStr].map = "Hotel Groove Shinjuku";
                 } else if (pDay.hotelName.includes("Citadines")) {
                   SCHEDULE[dateStr].hotel = "Citadines Shinjuku Tokyo";
                   SCHEDULE[dateStr].address = "1-28-13 Shinjuku, Shinjuku City, Tokyo 160-0022";
@@ -1203,8 +1440,12 @@
               }
             }
           }
-          if (document.getElementById('heroCity') && document.getElementById('heroCity').innerText.includes("PRE-TRIP")) {
-            showPreTripStatus();
+          if (activeSelectedDate === "pre-trip") {
+            const activeChip = Array.from(document.querySelectorAll('.chip')).find(c => c.classList.contains('active'));
+            showPreTripStatus(activeChip);
+          } else if (SCHEDULE[activeSelectedDate]) {
+            const activeChip = Array.from(document.querySelectorAll('.chip')).find(c => c.classList.contains('active'));
+            selectDay(activeSelectedDate, activeChip);
           }
         }
       }
@@ -1322,7 +1563,7 @@
     const preTripBtn = document.createElement('div');
     preTripBtn.className = "chip active";
     preTripBtn.innerText = "🎒 Pre-Trip";
-    preTripBtn.onclick = () => showPreTripStatus(preTripBtn);
+    preTripBtn.onclick = () => { playFf7Blip('cursor'); showPreTripStatus(preTripBtn); };
     chipsRow.appendChild(preTripBtn);
 
     dates.forEach((d, idx) => {
@@ -1332,11 +1573,12 @@
       const btn = document.createElement('div');
       btn.className = "chip";
       btn.innerText = label + " " + item.city.split(" ")[0];
-      btn.onclick = () => selectDay(d, btn);
+      btn.onclick = () => { playFf7Blip('cursor'); selectDay(d, btn); };
       chipsRow.appendChild(btn);
     });
 
     function showPreTripStatus(btnElement) {
+      activeSelectedDate = "pre-trip";
       document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
       if (btnElement) btnElement.classList.add('active');
 
@@ -1357,7 +1599,7 @@
       document.getElementById('hotelPhoneLink').innerText = "📞 Emergency Travel Line";
 
       document.getElementById('dayDetailBox').innerHTML = `
-        <strong style="color: #ffd166;">🎒 Pre-Trip Mode • ${diffDays} Days to Takeoff:</strong><br>
+        <strong style="color: var(--accent);">🎒 Pre-Trip Mode • ${diffDays} Days to Takeoff:</strong><br>
         Josh is currently in Little Rock, Arkansas preparing for Japan! His 10-day adventure kicks off Sunday, March 21 on United & ANA via Houston (IAH) to Tokyo Haneda.<br><br>
         <strong>🏡 Current Basecamp:</strong> Little Rock, AR (Signifies Josh hasn't left yet!)<br>
         <strong>🏨 First Japan Basecamp:</strong> Premier Hotel -CABIN- Shinjuku (Mar 22–23), transferring to Hotel Groove Shinjuku on March 23.
@@ -1365,6 +1607,7 @@
     }
 
     function selectDay(dateStr, btnElement) {
+      activeSelectedDate = dateStr;
       document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
       if (btnElement) btnElement.classList.add('active');
 
@@ -1377,11 +1620,12 @@
       document.getElementById('hotelAddress').innerText = data.address;
       document.getElementById('hotelAddressJa').innerText = "🇯🇵 " + data.addressJa;
       document.getElementById('hotelMapLink').href = "https://maps.apple.com/?q=" + encodeURIComponent(data.hotel + " " + data.address);
+      document.getElementById('hotelMapLink').innerText = "🗺️ Hotel in Maps";
       document.getElementById('hotelPhoneLink').href = (data.phone !== "N/A" ? "tel:" + data.phone.replace(/[^0-9+]/g, '') : "tel:+17272645657");
       document.getElementById('hotelPhoneLink').innerText = (data.phone !== "N/A" ? "📞 Call Front Desk" : "📞 Emergency Hotline");
 
       document.getElementById('dayDetailBox').innerHTML = `
-        <strong style="color: #ffd166;">${dateStr} • ${data.city} (${data.stage}):</strong><br>
+        <strong style="color: var(--accent);">${dateStr} • ${data.city} (${data.stage}):</strong><br>
         ${data.blurb}<br><br>
         <strong>🏨 Hotel:</strong> ${data.hotel} (${data.address})
       `;
