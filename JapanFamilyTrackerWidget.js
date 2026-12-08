@@ -15,6 +15,65 @@ const DYNAMIC_FEED_URL = "https://script.google.com/macros/s/AKfycbw6r0Teb_b1r_z
 // Flight Tracker Provider: "flightaware" (Live radar tracking) | "google" (Google Flight Status)
 const FLIGHT_TRACKER_MODE = "flightaware";
 
+// Materia UI (bruceblay/materia-ui) Sprite Icons — cached locally for offline use
+const MATERIA_SPRITE_BASE = "https://raw.githubusercontent.com/bruceblay/materia-ui/main/packages/css/sprites/";
+const MATERIA_SPRITE_FILES = {
+  magic: "orb-magic.png",
+  support: "orb-support.png",
+  command: "orb-command.png",
+  independent: "orb-independent.png",
+  summon: "orb-summon.png",
+  hand: "hand.png"
+};
+
+async function loadMateriaAssets() {
+  let images = {};
+  let dataUris = {};
+  let fm = null;
+  let dir = "";
+  try {
+    fm = FileManager.local();
+    dir = fm.documentsDirectory();
+  } catch (e) {}
+
+  await Promise.all(Object.keys(MATERIA_SPRITE_FILES).map(async (key) => {
+    let file = MATERIA_SPRITE_FILES[key];
+    let remoteUrl = MATERIA_SPRITE_BASE + file;
+    let cachePath = (fm && dir) ? fm.joinPath(dir, "materia_sprite_" + file) : "";
+    let data = null;
+
+    try {
+      if (fm && cachePath && fm.fileExists(cachePath)) {
+        data = fm.read(cachePath);
+      } else {
+        let req = new Request(remoteUrl);
+        req.timeoutInterval = 3;
+        let fetched = await req.load();
+        if (fetched && fetched.getBytes().length > 100) {
+          data = fetched;
+          if (fm && cachePath) fm.write(cachePath, fetched);
+        }
+      }
+      if (data) {
+        images[key] = Image.fromData(data);
+        dataUris[key] = "data:image/png;base64," + data.toBase64String();
+      } else {
+        dataUris[key] = remoteUrl;
+      }
+    } catch (e) {
+      dataUris[key] = remoteUrl;
+    }
+  }));
+
+  return { images, dataUris };
+}
+
+function materiaIconHtml(dataUris, key, size = 16, widthOverride = null) {
+  let src = (dataUris && dataUris[key]) ? dataUris[key] : (MATERIA_SPRITE_BASE + (MATERIA_SPRITE_FILES[key] || "orb-magic.png"));
+  let w = widthOverride || size;
+  return `<img src="${src}" width="${w}" height="${size}" alt="" style="image-rendering: pixelated; vertical-align: middle; flex-shrink: 0; filter: drop-shadow(1px 1px 0 #000);" />`;
+}
+
 // -------------------------------------------------------------
 // VERIFIED FLIGHT TRACKER ROUTING & LIVE SYNC STATE
 // -------------------------------------------------------------
@@ -674,7 +733,8 @@ if (config.runsInWidget) {
   await showEmbassySheet();
   Script.complete();
 } else if (action === "hotel") {
-  let info = await loadCurrentStatus();
+  let [info, assets] = await Promise.all([loadCurrentStatus(), loadMateriaAssets()]);
+  let icons = assets.images || {};
   await showHotelSheet(info);
   Script.complete();
 } else if (action === "timeline" || action === "itinerary" || action === "status") {
@@ -705,7 +765,8 @@ if (config.runsInWidget) {
   } else if (res === 1) {
     await showTimelineSheet();
   } else if (res === 2) {
-    let info = await loadCurrentStatus();
+    let [info, assets] = await Promise.all([loadCurrentStatus(), loadMateriaAssets()]);
+  let icons = assets.images || {};
     await showHotelSheet(info);
   } else if (res === 3) {
     await showEmbassySheet();
@@ -730,7 +791,8 @@ async function makeWidget(family = "medium") {
   let now = new Date();
   w.refreshAfterDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1, 0, 5);
 
-  let info = await loadCurrentStatus();
+  let [info, assets] = await Promise.all([loadCurrentStatus(), loadMateriaAssets()]);
+  let icons = assets.images || {};
 
   // Classic FF7 Materia UI Window Blue Theme
   let bg = new LinearGradient();
@@ -939,8 +1001,14 @@ async function makeWidget(family = "medium") {
 
     let fHeader = fCard.addStack();
     fHeader.layoutHorizontally();
+    fHeader.centerAlignContent();
     fHeader.url = getActionUrl("timeline");
-    let fHeadTxt = fHeader.addText("📍 TODAY'S PLAN");
+    if (icons.magic) {
+      let fOrb = fHeader.addImage(icons.magic);
+      fOrb.imageSize = new Size(11, 11);
+      fHeader.addSpacer(4);
+    }
+    let fHeadTxt = fHeader.addText(icons.magic ? "TODAY'S PLAN" : "📍 TODAY'S PLAN");
     fHeadTxt.font = Font.heavySystemFont(8.5);
     fHeadTxt.textColor = new Color("#67e8f9");
     fHeadTxt.url = getActionUrl("timeline");
@@ -1134,9 +1202,16 @@ async function makeWidget(family = "medium") {
 
   let fHeader = fCard.addStack();
   fHeader.layoutHorizontally();
+  fHeader.centerAlignContent();
   fHeader.url = getActionUrl("timeline");
-  let fIcon = fHeader.addText("📍 ");
-  fIcon.font = Font.boldSystemFont(10.5);
+  if (icons.magic) {
+    let fOrb = fHeader.addImage(icons.magic);
+    fOrb.imageSize = new Size(12, 12);
+    fHeader.addSpacer(5);
+  } else {
+    let fIcon = fHeader.addText("📍 ");
+    fIcon.font = Font.boldSystemFont(10.5);
+  }
   let fHeadTxt = fHeader.addText("WHAT HE'S DOING TODAY");
   fHeadTxt.font = Font.heavySystemFont(9);
   fHeadTxt.textColor = new Color("#67e8f9");
@@ -1752,6 +1827,8 @@ function getPixelSvgSprite(stateKey) {
 // Directly presented when tapping "🇺🇸 Embassy" on widget
 // -------------------------------------------------------------
 async function showEmbassySheet() {
+  let assets = await loadMateriaAssets();
+  let dataUris = assets.dataUris || {};
   let wv = new WebView();
   wv.shouldAllowRequest = (req) => {
     let u = req.url;
@@ -1808,7 +1885,7 @@ async function showEmbassySheet() {
     </head>
     <body>
       <div class="header">
-        <span class="badge">🇺🇸 Consular Assistance</span>
+        <span class="badge">${materiaIconHtml(dataUris, "summon", 15)} Consular Assistance</span>
         <h1 class="title">U.S. Embassy in Tokyo</h1>
         <div class="subtitle">Official 24/7 phone number if an emergency ever happens in Japan</div>
       </div>
@@ -1839,6 +1916,8 @@ async function showEmbassySheet() {
 // Directly presented when tapping the hotel card on widget
 // -------------------------------------------------------------
 async function showHotelSheet(info) {
+  let assets = await loadMateriaAssets();
+  let dataUris = assets.dataUris || {};
   let wv = new WebView();
   wv.shouldAllowRequest = (req) => {
     let u = req.url;
@@ -1899,7 +1978,7 @@ async function showHotelSheet(info) {
     </head>
     <body>
       <div class="header">
-        <span class="badge">${(info.hotel.phone === "N/A" || info.hotel.name.includes("Little Rock")) ? "🏡 At Home" : "🏨 Current Hotel"}</span>
+        <span class="badge">${materiaIconHtml(dataUris, "command", 15)} ${(info.hotel.phone === "N/A" || info.hotel.name.includes("Little Rock")) ? "At Home" : "Current Hotel"}</span>
         <h1 class="title">${info.hotel.fullName || info.hotel.name}</h1>
         <div class="subtitle">${(info.hotel.phone === "N/A" || info.hotel.name.includes("Little Rock")) ? "Josh is still home in Arkansas before his March 21 flight." : "Where Josh is staying right now in Japan"}</div>
       </div>
@@ -1943,7 +2022,8 @@ async function showHotelSheet(info) {
 // MODAL SHEET: FULL 11-DAY TRIP SCHEDULE
 // -------------------------------------------------------------
 async function showTimelineSheet() {
-  await loadCurrentStatus();
+  let [, assets] = await Promise.all([loadCurrentStatus(), loadMateriaAssets()]);
+  let dataUris = assets.dataUris || {};
   let wv = new WebView();
   wv.shouldAllowRequest = (req) => {
     let u = req.url;
@@ -2023,7 +2103,7 @@ async function showTimelineSheet() {
     </head>
     <body>
       <div class="header">
-        <span class="badge">📅 Day-by-Day Schedule</span>
+        <span class="badge">${materiaIconHtml(dataUris, "magic", 15)} Day-by-Day Schedule</span>
         <h1 class="title">Josh's Japan Trip</h1>
         <div class="subtitle">March 21 – March 31, 2027 • Tokyo, Mt. Fuji, Kyoto &amp; Osaka</div>
       </div>
@@ -2049,7 +2129,8 @@ async function showTimelineSheet() {
 // MODAL SHEET: FLIGHTS & LIVE FLIGHT STATUS
 // -------------------------------------------------------------
 async function showFlightsSheet() {
-  await loadCurrentStatus();
+  let [, assets] = await Promise.all([loadCurrentStatus(), loadMateriaAssets()]);
+  let dataUris = assets.dataUris || {};
   let wv = new WebView();
   wv.shouldAllowRequest = (req) => {
     let u = req.url;
@@ -2225,7 +2306,7 @@ async function showFlightsSheet() {
     </head>
     <body>
       <div class="header">
-        <span class="badge">✈️ Josh's Flights</span>
+        <span class="badge">${materiaIconHtml(dataUris, "support", 15)} Josh's Flights</span>
         <h1 class="title">Flight &amp; Train Times</h1>
         <div class="subtitle">United Airlines &amp; All Nippon Airways (ANA)</div>
       </div>
